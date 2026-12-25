@@ -20,6 +20,8 @@ for (const k of ['document','navigator','location','history','HTMLElement','Elem
   'DOMParser','Image','SVGElement','Text','NodeList','HTMLCollection','CSSStyleDeclaration','AbortController']) {
   if (w[k] !== undefined) { try { Object.defineProperty(globalThis, k, { value: w[k], configurable: true, writable: true }); } catch {} }
 }
+/* o canal entre abas do Node não aceita o Event do jsdom e derruba o teste */
+globalThis.BroadcastChannel = undefined;
 globalThis.window = w;
 globalThis.self = w;
 globalThis.matchMedia = () => ({ matches:false, addEventListener(){}, removeEventListener(){}, addListener(){}, removeListener(){} });
