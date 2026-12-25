@@ -72,7 +72,7 @@ const contato = Deno.env.get('VAPID_CONTATO') ?? 'mailto:contato@neurojitsu.app'
 
 webPush.setVapidDetails(contato, publica, privada);
 
-const site = Deno.env.get('SITE_URL') ?? 'https://jj-theta-eight.vercel.app';
+const site = Deno.env.get('SITE_URL') ?? 'https://app.nexusrugido.com';
 
 Deno.serve(async (req) => {
   /* sem a verificação de JWT do painel, a porta é esta */

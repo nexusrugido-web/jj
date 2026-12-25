@@ -136,6 +136,11 @@ update public.campanha set destino = 'anual' where destino = 'assinatura';
 update public.link set url = null
   where chave = 'assinatura_mensal' and url like 'https://pay.hotmart.com/A93518791H%';
 
+-- o app mudou de casa: os links curtos novos saem com o endereco novo
+alter table public.vendas_ajuste alter column link_base set default 'https://app.nexusrugido.com';
+update public.vendas_ajuste set link_base = 'https://app.nexusrugido.com'
+  where link_base = 'https://jj-theta-eight.vercel.app';
+
 create or replace function public.minha_assinatura()
 returns jsonb
 language plpgsql stable security definer set search_path = public as $$

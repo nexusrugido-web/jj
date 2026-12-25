@@ -18,7 +18,7 @@
 
 const URL_BANCO = process.env.VITE_SUPABASE_URL || 'https://ddtdnufgafwotgdchedr.supabase.co';
 const ANON = process.env.VITE_SUPABASE_ANON_KEY || '';
-const SITE = process.env.SITE_URL || 'https://jj-theta-eight.vercel.app';
+const SITE = process.env.SITE_URL || 'https://app.nexusrugido.com';
 
 /* previa de link e robo de busca. O navegador de dentro do
    Instagram e do Facebook e gente de verdade, entao nao entra. */

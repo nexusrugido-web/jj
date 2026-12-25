@@ -59,7 +59,7 @@ const CAMPOS = [
 const EXEMPLO = {
   nome: 'Rafael',
   produto: 'NeuroJitsu',
-  link: 'jj-theta-eight.vercel.app/r/k3f9a2c1d0',
+  link: 'app.nexusrugido.com/r/k3f9a2c1d0',
   pix: '00020101021226900014br.gov.bcb.pix2568pix...6304152F',
 };
 

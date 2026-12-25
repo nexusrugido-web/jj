@@ -24,6 +24,7 @@ await pg.exec(`
   create unique index on public.assinatura(transacao) where transacao is not null;
   create function public.uri(p text) returns text language sql immutable as $$ select p $$;
   create function public.telefone_br(p text, d text default null) returns text language sql as $$ select null::text $$;
+  create table public.vendas_ajuste(id int, link_base text); insert into public.vendas_ajuste values (1, 'https://jj-theta-eight.vercel.app');
   create table public.campanha(destino text); insert into public.campanha values ('assinatura');
   create table public.recebido(id text primary key, corpo jsonb);
 `);
@@ -90,5 +91,6 @@ await chamar('checkout_abandonment', { customerEmail: 'x@y.com', customerName: '
 assert.match((await pg.query("select public.recuperacao_link('a@b.com','A','cakto:p1','carrinho',null,null) as l")).rows[0].l, /^https:\/\/pay\.cakto/);
 assert.equal((await pg.query('select destino from campanha')).rows[0].destino, 'anual');
 assert.equal((await pg.query("select url from link where chave = 'assinatura_mensal'")).rows[0].url, null);
+assert.equal((await pg.query('select link_base from vendas_ajuste')).rows[0].link_base, 'https://app.nexusrugido.com');
 console.log('ok    cakto: segredo, pagamento, reenvio, reembolso, cancelamento e abandono');
 process.exit(0);
