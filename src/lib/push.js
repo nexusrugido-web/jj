@@ -185,5 +185,19 @@ export async function estaLigada(uid) {
    ============================================================ */
 export async function abriuOApp(uid) {
   await navigator.clearAppBadge?.().catch(() => {});
-  if (supabase && uid) await supabase.rpc('notificacao_respondida').catch(() => {});
+  if (!supabase || !uid) return;
+  /* o rpc do supabase nao tem .catch e so sai com await: o erro vem em `error` */
+  const { error } = await supabase.rpc('notificacao_respondida');
+  if (error) console.error('[push] respondida', error);
+  await renovarInscricao(uid);
+}
+
+/* O servidor apaga a inscricao que venceu (404/410) e o navegador troca o
+   endereco sozinho. Sem isto o aparelho parava de receber calado, ate a
+   pessoa religar em Ajustes. Nunca pede permissao, e respeita quem desligou. */
+async function renovarInscricao(uid) {
+  if (podeNotificar().motivo !== 'ligada') return;
+  const { data, error } = await supabase.from('perfil').select('notificar').eq('user_id', uid).maybeSingle();
+  if (error || !data?.notificar) return;
+  await ligarNotificacao(uid);
 }
