@@ -20,10 +20,10 @@ const FORMA = {
 const reais = (v, moeda) => (v == null ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: moeda || 'BRL' }));
 
 /* O período pago: quanto já passou e quanto falta, numa barra.
-   Mensal conta 30 dias, anual 365, pelo nome do plano. */
+   Mensal conta 30 dias, anual 365, pelo nome do plano ou pelo que falta. */
 function DiasPagos({ acesso, dias }) {
   if (dias === null || dias < 0) return null;
-  const total = acesso.status === 'presente' ? 7 : /anual/i.test(acesso.plano || '') ? 365 : 30;
+  const total = acesso.status === 'presente' ? 7 : /anual/i.test(acesso.plano || '') || dias > 31 ? 365 : 30;
   const pct = Math.max(3, Math.min(100, Math.round((dias / total) * 100)));
   return (
     <div style={{ marginTop: 12 }}>
@@ -201,10 +201,10 @@ export default function Plano({ acesso, compacto = false }) {
           <Btn
             variant="primary"
             icon={Sparkles}
-            disabled={!linkDe('assinatura_mensal')}
+            disabled={!linkDe('assinatura_anual')}
             onClick={() => pedirOferta(null)}
           >
-            {!linkDe('assinatura_mensal') ? 'Assinatura ainda não abriu'
+            {!linkDe('assinatura_anual') ? 'Assinatura ainda não abriu'
               : ['expirada', 'cancelada'].includes(acesso?.status) ? 'Renovar o Premium' : 'Ver o Premium'}
           </Btn>
           {faturas.length > 0 && (
@@ -227,24 +227,19 @@ export default function Plano({ acesso, compacto = false }) {
    A OFERTA
 
    Abre de qualquer botão de assinar (pedirOferta). Em cima, o que a
-   pessoa tocou; depois as três promessas, o anual e o mensal com
-   preço, a garantia e o que chegou de novo. Quem decide o plano é a
-   pessoa; o anual vem marcado porque é o que mais compensa pra ela.
+   pessoa tocou; depois as três promessas, o preço do ano,
+   a garantia e o que chegou de novo.
    ============================================================ */
 const brl = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 export function OfertaPremium({ recurso = null, onAssinar }) {
-  const temAnual = !!linkDe('assinatura_anual');
-  const [plano, setPlano] = useState(temAnual ? 'anual' : 'mensal');
   const tocou = recurso && RECURSOS[recurso];
-  const economia = Math.round((PRECOS.mensal * 12 - PRECOS.anual) * 100) / 100;
   const novidades = NOVIDADES.filter((n) => diasEntre(n.data, hoje()) <= 60).slice(0, 3);
 
   const assinar = () => {
-    const chave = plano === 'anual' ? 'assinatura_anual' : 'assinatura_mensal';
-    marcarFunil(`assinar_${plano}`, recurso || 'geral');
-    abrirLink(chave);
-    onAssinar?.(plano);
+    marcarFunil('assinar_anual', recurso || 'geral');
+    abrirLink('assinatura_anual');
+    onAssinar?.('anual');
   };
 
   return (
@@ -269,24 +264,16 @@ export function OfertaPremium({ recurso = null, onAssinar }) {
         ))}
       </div>
 
-      <div className="oferta-planos" role="radiogroup" aria-label="Escolha o plano">
-        {temAnual && (
-          <button type="button" role="radio" aria-checked={plano === 'anual'} className={`oferta-plano ${plano === 'anual' ? 'on' : ''}`} onClick={() => setPlano('anual')}>
-            <span className="oferta-plano-selo">2 meses de graça</span>
-            <span className="oferta-plano-nome">Anual</span>
-            <span className="oferta-plano-preco num">{brl(PRECOS.anual)}<small>/ano</small></span>
-            <span className="micro muted">sai {brl(PRECOS.anual / 12)} por mês, {brl(economia)} a menos</span>
-          </button>
-        )}
-        <button type="button" role="radio" aria-checked={plano === 'mensal'} className={`oferta-plano ${plano === 'mensal' ? 'on' : ''}`} onClick={() => setPlano('mensal')}>
-          <span className="oferta-plano-nome">Mensal</span>
-          <span className="oferta-plano-preco num">{brl(PRECOS.mensal)}<small>/mês</small></span>
-          <span className="micro muted">menos que uma aula particular</span>
-        </button>
+      <div className="oferta-planos">
+        <div className="oferta-plano on">
+          <span className="oferta-plano-nome">Premium por 1 ano</span>
+          <span className="oferta-plano-preco num">{brl(PRECOS.anual)}<small>/ano</small></span>
+          <span className="micro muted">sai {brl(PRECOS.anual / 12)} por mês</span>
+        </div>
       </div>
 
-      <Btn variant="primary" icon={Sparkles} onClick={assinar} style={{ width: '100%' }}>
-        {plano === 'anual' ? 'Assinar o anual' : 'Assinar o mensal'}
+      <Btn variant="primary" icon={Sparkles} onClick={assinar} disabled={!linkDe('assinatura_anual')} style={{ width: '100%' }}>
+        {linkDe('assinatura_anual') ? 'Assinar o Premium' : 'Assinatura ainda não abriu'}
       </Btn>
 
       <ul className="oferta-garantias">

@@ -7,9 +7,14 @@ process.env.VITE_SUPABASE_URL = 'http://banco.local';
 process.env.VITE_SUPABASE_ANON_KEY = 'publica';
 process.env.GROQ_API_KEY = 'x';
 const { servidor } = await import('../servidor.mjs');
-globalThis.fetch = async (url) => {
+globalThis.fetch = async (url, op) => {
   if (String(url).endsWith('/link_destino')) return Response.json('https://exemplo.com/compra');
   if (String(url).endsWith('/ler_card')) return Response.json([{ tipo: 'ofensiva', dados: { versao: 2, semanas: 3, nome: 'Ana' } }]);
+  if (String(url).endsWith('/webhook_cakto')) {
+    const { secret } = JSON.parse(op.body).p_corpo;
+    if (secret === 'certo') return Response.json([{ feito: 'assinatura' }]);
+    return Response.json({ code: secret === 'errado' ? '28000' : 'XX000' }, { status: 500 });
+  }
   return new Response('{}', { status: 401 });
 };
 await new Promise((ok) => servidor.listen(0, ok));
@@ -51,5 +56,9 @@ assert.equal((await pedir('/api/ia', { method: 'POST', headers: json, corpo: '{"
 assert.equal((await pedir('/api/ia', { method: 'POST', headers: json, corpo: '{quebrado' })).status, 400);
 assert.equal((await pedir('/api/ia', { method: 'POST', headers: json, corpo: 'a'.repeat(7 * 1024 * 1024 + 1) })).status, 413);
 assert.equal((await pedir('/api/r')).status, 404);
+const cakto = (secret) => pedir('/api/cakto', { method: 'POST', headers: json, corpo: JSON.stringify({ secret, event: 'x', data: {} }) });
+assert.equal((await cakto('certo')).status, 200);
+assert.equal((await cakto('errado')).status, 401);
+await assert.rejects(cakto('banco caiu'), 'banco com erro derruba a conexao, pra Cakto reenviar');
 console.log('ok    servidor: site, links curtos, card, IA e nada fora do dist');
 process.exit(0);

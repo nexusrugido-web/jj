@@ -72,12 +72,12 @@ export const RECURSOS = {
 /* ============================================================
    A OFERTA
 
-   O preço que a oferta mostra (quem cobra é a Hotmart: mudou lá,
+   O preço que a oferta mostra (quem cobra é o checkout: mudou lá,
    muda aqui), as três promessas no lugar da lista de recursos, e as
    novidades com data, que são a prova de que o Premium não para.
    Novidade nova entra no começo da lista.
    ============================================================ */
-export const PRECOS = { mensal: 29.9, anual: 297 };
+export const PRECOS = { anual: 97 };
 
 export const PILARES = [
   { titulo: 'Entenda o seu jogo', texto: 'O que os seus rolas mostram, de onde você vence e onde cede.', recursos: ['analise', 'relatorio', 'raioX', 'meujogo', 'ia', 'historico'] },

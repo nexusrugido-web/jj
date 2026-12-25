@@ -302,7 +302,7 @@ function Resultado({ n, dias }) {
 /* ------------------------------------------------------------
    OS LINKS RASTREADOS
    ------------------------------------------------------------ */
-const vazio = () => ({ nome: '', codigo: '', canal: 'instagram_reels', destino: 'assinatura', url: '', cupom: '' });
+const vazio = () => ({ nome: '', codigo: '', canal: 'instagram_reels', destino: 'anual', url: '', cupom: '' });
 
 function Links({ campanhas, setCampanhas, n, ajuste, setAjuste, aulas, recarregar }) {
   const toast = useToast();
@@ -480,10 +480,9 @@ function Links({ campanhas, setCampanhas, n, ajuste, setAjuste, aulas, recarrega
             </Field>
             <Field label="Pra onde leva">
               <Select value={novo.destino} onChange={(e) => setNovo({ ...novo, destino: e.target.value })}>
-                <option value="assinatura">Assinatura mensal</option>
                 <option value="anual">Assinatura anual</option>
                 {aulas.map((a) => <option key={a.id} value={a.id}>Vídeo avulso: {a.titulo}</option>)}
-                <option value="url">Outro endereço da Hotmart</option>
+                <option value="url">Outro endereço de checkout</option>
               </Select>
             </Field>
             {novo.destino === 'url' && (

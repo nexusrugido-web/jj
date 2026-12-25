@@ -26,6 +26,7 @@ export const HOTMART_MINHAS_COMPRAS = 'https://consumer.hotmart.com/';
    que assinou. A Getfy tem a área de compras no endereço do painel de
    links (gerenciar_getfy). */
 export function ondeGerenciar(acesso) {
+  if (acesso?.origem === 'cakto') return { nome: 'Cakto', url: linkDe('gerenciar_cakto') };
   if (acesso?.origem === 'getfy') return { nome: 'Getfy', url: linkDe('gerenciar_getfy') };
   return { nome: 'Hotmart', url: HOTMART_MINHAS_COMPRAS };
 }

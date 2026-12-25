@@ -62,7 +62,9 @@ export async function carregarLinks() {
    quem assinou pelo app de quem veio do Instagram ou do YouTube.
    ------------------------------------------------------------ */
 export function comOrigemDoApp(url) {
-  if (!url || !/hotmart\.com/i.test(url) || /[?&]sck=/.test(url)) return url;
+  if (!url || !/hotmart\.com|cakto\.com\.br/i.test(url) || /[?&]sck=/.test(url)) return url;
+  /* a Cakto nao devolve o src, devolve o utm_source */
+  if (/cakto\.com\.br/i.test(url)) return `${url}${url.includes('?') ? '&' : '?'}sck=app&utm_source=app`;
   return `${url}${url.includes('?') ? '&' : '?'}sck=app&src=app`;
 }
 

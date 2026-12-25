@@ -9,6 +9,7 @@ import { gzip } from 'node:zlib';
 import ia from './api/ia.js';
 import r from './api/r.js';
 import c from './api/c.js';
+import cakto from './api/cakto.js';
 
 const comprimir = promisify(gzip);
 const DIST = fileURLToPath(new URL('./dist', import.meta.url));
@@ -78,6 +79,7 @@ export const servidor = http.createServer(async (req, res) => {
     const rota = decodeURIComponent(url.pathname);
     const curto = rota.match(/^\/(r|c)\/([^/]+)$/);
     if (rota === '/api/ia') return await chamar(ia, req, res, {});
+    if (rota === '/api/cakto') return await chamar(cakto, req, res, {});
     if (curto) return await chamar(curto[1] === 'r' ? r : c, req, res, { c: curto[2] });
     if (rota.startsWith('/api/')) { res.statusCode = 404; return res.end(); }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.statusCode = 405; return res.end(); }

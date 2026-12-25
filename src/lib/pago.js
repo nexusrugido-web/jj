@@ -105,6 +105,6 @@ export function estadoDoVideo(aula, acesso) {
   return rotaDoVideo(aula, acesso, {
     cobrando: ligada('cobranca'),
     comprado: comprados.has(aula?.id),
-    link: linkDe('assinatura_mensal'),
+    link: linkDe('assinatura_anual'),
   });
 }
