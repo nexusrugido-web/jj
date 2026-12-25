@@ -1,20 +1,20 @@
-import React, { useState } from 'react';
-import { Mail, KeyRound, UserPlus, ArrowLeft, Check } from 'lucide-react';
-import { Btn, Field, Input, Seg, useToast } from '../components/UI';
+import React, { useEffect, useState } from 'react';
+import { Mail, KeyRound, ArrowLeft, Check } from 'lucide-react';
+import { Btn, Field, Input, useToast } from '../components/UI';
 import { Ponteira } from '../components/Ponteira';
 import {
-  supabaseConfigurado, entrarComSenha, cadastrar, entrarComGoogle,
+  supabaseConfigurado, entrarOuCriar, entrarComGoogle,
   recuperarSenha, trocarSenha, traduzErro,
 } from '../lib/supabase';
 
-export default function Login({ onPular, onPronto, modoInicial }) {
+export default function Login({ onPular, onPronto, modoInicial, erroInicial }) {
   const toast = useToast();
-  const [modo, setModo] = useState(modoInicial || 'entrar'); // entrar | criar | recuperar | nova_senha
+  const [modo, setModo] = useState(modoInicial || 'entrar'); // entrar | recuperar | nova_senha
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
-  const [nome, setNome] = useState('');
   const [carregando, setCarregando] = useState(false);
   const [enviado, setEnviado] = useState(false);
+  useEffect(() => { if (erroInicial) toast(erroInicial, 'err'); }, [erroInicial]);
 
   async function enviar(e) {
     e?.preventDefault?.();
@@ -22,21 +22,12 @@ export default function Login({ onPular, onPronto, modoInicial }) {
     setCarregando(true);
     try {
       if (modo === 'entrar') {
-        await entrarComSenha(email.trim(), senha);
-        toast('Bem-vindo de volta');
-      } else if (modo === 'criar') {
-        const r = await cadastrar(email.trim(), senha, nome);
-        /* e-mail que já tem conta volta sem erro e sem identidade, pra
-           não revelar quem é cliente. Sem isso a tela dizia "olha seu
-           e-mail" e nenhum e-mail chegava. */
-        if (r?.user && Array.isArray(r.user.identities) && r.user.identities.length === 0) {
-          throw new Error('User already registered');
-        }
-        if (r?.user && !r?.session) {
+        const r = await entrarOuCriar(email.trim(), senha);
+        if (r.session) {
+          toast('Você entrou na sua conta');
+        } else {
           setEnviado(true);
           toast('Confirme o e-mail que enviamos');
-        } else {
-          toast('Conta criada');
         }
       } else if (modo === 'nova_senha') {
         if (senha.length < 6) throw new Error('Password should be at least 6 characters');
@@ -59,7 +50,7 @@ export default function Login({ onPular, onPronto, modoInicial }) {
   }
 
   const trocar = (m) => { setModo(m); setEnviado(false); };
-  const entrando = modo === 'entrar' || modo === 'criar';
+  const entrando = modo === 'entrar';
 
   if (!supabaseConfigurado) {
     return (
@@ -116,11 +107,6 @@ export default function Login({ onPular, onPronto, modoInicial }) {
 
             {entrando && (
               <>
-                <Seg
-                  value={modo}
-                  onChange={trocar}
-                  options={[{ id: 'entrar', nome: 'Entrar' }, { id: 'criar', nome: 'Criar conta' }]}
-                />
                 <button
                   type="button"
                   className="btn login-google"
@@ -133,11 +119,6 @@ export default function Login({ onPular, onPronto, modoInicial }) {
             )}
 
             <form onSubmit={enviar} className="col" style={{ gap: 12 }}>
-              {modo === 'criar' && (
-                <Field label="Como te chamam">
-                  <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Seu nome" autoComplete="name" />
-                </Field>
-              )}
               {modo !== 'nova_senha' && (
                 <Field label="E-mail">
                   <Input
@@ -148,7 +129,7 @@ export default function Login({ onPular, onPronto, modoInicial }) {
                 </Field>
               )}
               {modo !== 'recuperar' && (
-                <Field label={modo === 'nova_senha' ? 'Senha nova' : 'Senha'} hint={modo !== 'entrar' ? 'Pelo menos 6 caracteres.' : undefined}>
+                <Field label={modo === 'nova_senha' ? 'Senha nova' : 'Senha'} hint={entrando ? 'Primeira vez? Escolha uma senha de 6 caracteres ou mais e a conta é criada na hora.' : 'Pelo menos 6 caracteres.'}>
                   <Input
                     type="password" required minLength={6}
                     autoComplete={modo === 'entrar' ? 'current-password' : 'new-password'}
@@ -163,13 +144,12 @@ export default function Login({ onPular, onPronto, modoInicial }) {
 
               <Btn
                 type="submit" variant="primary"
-                icon={modo === 'criar' ? UserPlus : modo === 'recuperar' ? Mail : KeyRound}
+                icon={modo === 'recuperar' ? Mail : KeyRound}
                 disabled={carregando}
                 className="login-cta"
               >
                 {carregando ? 'Um instante…'
-                  : modo === 'entrar' ? 'Entrar'
-                  : modo === 'criar' ? 'Criar minha conta'
+                  : modo === 'entrar' ? 'Entrar ou criar conta'
                   : modo === 'nova_senha' ? 'Salvar senha nova'
                   : 'Mandar o link'}
               </Btn>

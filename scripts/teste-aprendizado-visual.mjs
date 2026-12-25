@@ -15,9 +15,10 @@ try {
   await page.goto(url, { waitUntil: 'networkidle' });
   await page.evaluate(async () => {
     const { getMeta, setMeta } = await import('/src/db/db.js');
+    const { VERSAO_DOCS } = await import('/src/components/Aceite.jsx');
     await setMeta('settings', { ...(await getMeta('settings', {})), nome: 'Atleta de teste', anoNascimento: 1995,
       faixa: 'branca', onboardingFeito: 1, tourVisto: 1,
-      aceite: { versao: '2026-09-25.1', em: new Date().toISOString() } });
+      aceite: { versao: VERSAO_DOCS, em: new Date().toISOString() } });
   });
   await page.goto(`${url}/?go=treinos`, { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: /Registrar treino|Novo treino/ }).first().click();

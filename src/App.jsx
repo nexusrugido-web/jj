@@ -7,7 +7,7 @@ import Layout from './components/Layout';
 import InstallPrompt from './components/InstallPrompt';
 import Tour from './components/Tour';
 import { marcarEngajamento , vigiarAtualizacao, versaoDoAparelho } from './lib/pwa';
-import { supabase, supabaseConfigurado, sessaoAtual } from './lib/supabase';
+import { supabase, supabaseConfigurado, sessaoAtual, voltaDoGoogle } from './lib/supabase';
 import { enfileirar, iniciarSync, onSync, garantirNuvem, enfileirarAjustes } from './lib/sync';
 import { resumo as calcResumo } from './lib/stats';
 import { minhasTecnicas, resumoGraus } from './lib/graus';
@@ -147,6 +147,7 @@ export default function App() {
   const [sessao, setSessao] = useState(null);
   const [telaLogin, setTelaLogin] = useState(false);
   const [modoLogin, setModoLogin] = useState('entrar');
+  const [erroLogin, setErroLogin] = useState('');
   const [erroBoot, setErroBoot] = useState([]);
   const [onboarding, setOnboarding] = useState(false);
   const [precisaAceitar, setPrecisaAceitar] = useState(false);
@@ -258,6 +259,12 @@ export default function App() {
         const params = new URLSearchParams(location.search);
         const querRecuperar = params.get('recuperar') === '1' ||
           location.hash.includes('type=recovery');
+        /* falhou a volta do Google: a tela de login explica, em vez de abrir sem conta e calado */
+        await comTempo(voltaDoGoogle, 15000).catch((e) => {
+          console.error('[google]', e);
+          setErroLogin('Não deu pra entrar com o Google. Tenta de novo.');
+          setTelaLogin(true);
+        });
         const sess = await passo('sessão', sessaoAtual, 8000);
         setSessao(sess);
         sessaoAberta = sess;
@@ -521,10 +528,11 @@ export default function App() {
     );
   }
 
-  if (telaLogin) {
+  /* os documentos são públicos: o link do Google Cloud abre sem login */
+  if (telaLogin && rota !== 'termos' && rota !== 'privacidade') {
     return (
       <ToastProvider>
-        <Login modoInicial={modoLogin} onPronto={() => { setTelaLogin(false); setModoLogin('entrar'); }} onPular={async () => { await setMeta('viu_login', true); setTelaLogin(false); setModoLogin('entrar'); }} />
+        <Login modoInicial={modoLogin} erroInicial={erroLogin} onPronto={() => { setTelaLogin(false); setModoLogin('entrar'); }} onPular={async () => { await setMeta('viu_login', true); setTelaLogin(false); setModoLogin('entrar'); }} />
       </ToastProvider>
     );
   }

@@ -765,8 +765,6 @@ button.chip:not(.on):hover { color: var(--chalk); border-color: var(--dimmer); }
 .login-exemplo-nome { font-weight: 700; font-size: 14px; }
 .login-exemplo-grau { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ice); white-space: nowrap; }
 .login-exemplo-pe { font-size: 12px; color: var(--dim); margin-top: 7px; }
-.login-card .seg { width: 100%; }
-.login-card .seg button { flex: 1; min-height: 40px; }
 .login-google {
   width: 100%; min-height: 48px; gap: 10px; font-weight: 600;
   background: #fff; color: #1f1f1f; border-color: #fff;

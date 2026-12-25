@@ -7,7 +7,7 @@ register('./como-vite.mjs', import.meta.url);
    O Supabase responde em inglês. Quem está preso fora da conta
    precisa ler o que fazer, e "Auth session missing!" não diz nada.
    ============================================================ */
-const { traduzErro } = await import('../src/lib/supabase.js');
+const { traduzErro, entrarOuCriar } = await import('../src/lib/supabase.js');
 
 let falhas = 0;
 const ok = (nome, real, esperado) => {
@@ -33,6 +33,18 @@ emPortugues('pediu de novo rápido demais', 'For security purposes, you can only
 emPortugues('muitas tentativas', 'Email rate limit exceeded');
 emPortugues('sem internet', 'Failed to fetch');
 ok('link vencido manda pedir outro', traduzErro(new Error('Auth session missing!')).includes('Esqueci a senha'), true);
+
+/* um formulário só: entra, cria ou explica */
+const auth = (erroLogin, cadastro) => ({
+  signInWithPassword: async () => (erroLogin ? { error: new Error(erroLogin) } : { data: { session: 1 } }),
+  signUp: async () => (cadastro ? { data: cadastro } : { error: new Error('não era pra cadastrar') }),
+});
+const tentar = (...x) => entrarOuCriar('a@b.c', '123456', auth(...x)).then((r) => (r.session ? 'entrou' : 'confirmar'), (e) => e.message);
+ok('quem tem conta entra, sem cadastrar', await tentar(null), 'entrou');
+ok('e-mail novo cria e pede confirmação', await tentar('Invalid login credentials', { user: { identities: [{}] } }), 'confirmar');
+ok('conta sem confirmar recebe o e-mail de novo', await tentar('Email not confirmed', { user: { identities: [{}] } }), 'confirmar');
+ok('senha errada não vira conta nova', await tentar('Invalid login credentials', { user: { identities: [] } }), 'User already registered');
+ok('sem internet não tenta cadastrar', await tentar('Failed to fetch'), 'Failed to fetch');
 
 console.log(falhas ? `\n${falhas} falha(s)` : '\ntudo certo');
 process.exit(falhas ? 1 : 0);

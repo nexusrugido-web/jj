@@ -16,7 +16,7 @@ try {
     await page.goto(url, { waitUntil: 'networkidle' });
     await page.evaluate(async () => {
       const { db, getMeta, setMeta } = await import('/src/db/db.js');
-      await setMeta('settings', { ...(await getMeta('settings', {})), nome: 'Teste', anoNascimento: 1995, onboardingFeito: 1, tourVisto: 1, celebrar: false, aceite: { versao: '2026-09-25.1', em: new Date().toISOString() } });
+      await setMeta('settings', { ...(await getMeta('settings', {})), nome: 'Teste', anoNascimento: 1995, onboardingFeito: 1, tourVisto: 1, celebrar: false, aceite: { versao: (await import('/src/components/Aceite.jsx')).VERSAO_DOCS, em: new Date().toISOString() } });
       for (let i = 0; i < 8; i++) {
         const d = new Date(2026, 8, 29 - Math.floor(i / 2));
         const dia = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

@@ -17,7 +17,7 @@ try {
     await page.evaluate(async()=>{
       const {db,getMeta,setMeta}=await import('/src/db/db.js');
       const {hojeOfensiva,semanaOfensiva,somarDiasOfensiva}=await import('/src/lib/ofensivaSemanal.js');
-      await setMeta('settings',{...(await getMeta('settings',{})),nome:'Praticante de teste',anoNascimento:1995,onboardingFeito:1,tourVisto:1,celebrar:false,metaSemanal:3,aceite:{versao:'2026-09-25.1',em:new Date().toISOString()}});
+      await setMeta('settings',{...(await getMeta('settings',{})),nome:'Praticante de teste',anoNascimento:1995,onboardingFeito:1,tourVisto:1,celebrar:false,metaSemanal:3,aceite:{versao: (await import('/src/components/Aceite.jsx')).VERSAO_DOCS,em:new Date().toISOString()}});
       const semana=semanaOfensiva(hojeOfensiva());
       for(let i=0;i<8;i++) await db.sessions.add({data:somarDiasOfensiva(semana,-i*7),tipo:'gi',duracao:60,nota:'Treino sintético para validar a interface',criadoEm:Date.now()});
       await db.goals.add({tipo:'frequencia',titulo:'Treinar 3x por semana',alvo:3,status:'ativa',origem:'sugestao',criadoEm:Date.now()});

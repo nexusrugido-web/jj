@@ -16,7 +16,8 @@ try {
     await page.goto(url, { waitUntil: 'networkidle' });
     await page.evaluate(async () => {
       const { getMeta, setMeta } = await import('/src/db/db.js');
-      await setMeta('settings', { ...(await getMeta('settings', {})), nome: '', anoNascimento: null, faixa: 'branca', onboardingFeito: 0, aceite: { versao: '2026-09-25.1', em: new Date().toISOString() } });
+      const { VERSAO_DOCS } = await import('/src/components/Aceite.jsx');
+      await setMeta('settings', { ...(await getMeta('settings', {})), nome: '', anoNascimento: null, faixa: 'branca', onboardingFeito: 0, aceite: { versao: VERSAO_DOCS, em: new Date().toISOString() } });
     });
     await page.reload({ waitUntil: 'networkidle' });
     await page.getByPlaceholder('Seu nome').fill('Atleta de teste');
