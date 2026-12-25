@@ -231,6 +231,8 @@ export default function App() {
         }
       };
 
+      /* na primeira abertura as chaves vêm do servidor: pede já, enquanto a biblioteca é montada */
+      const chavesCedo = chavesAntesDaTela(4500);
       await passo('seed', ensureSeed);
       /* o link do WhatsApp que libera o Premium (?ativar=): guarda antes de qualquer tela */
       await passo('código de ativação', guardarCodigoDaUrl, 2000);
@@ -281,7 +283,7 @@ export default function App() {
 
       /* o que decide o que a tela mostra entra antes dela: as chaves, o
          acesso e se é admin, do que está guardado no aparelho */
-      await passo('chaves', chavesAntesDaTela, 4000);
+      await passo('chaves', () => chavesCedo, 5000);
       setChaves(todasAsChaves());
       const acessoGuardado = await passo('acesso', acessoLocal, 3000);
       if (acessoGuardado) setAcesso(acessoGuardado);

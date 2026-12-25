@@ -8,7 +8,7 @@ import { supabase } from '../lib/supabase';
 import {
   Card, Btn, Chip, Stat, Empty, Field, Input, Textarea, Select, useToast, Bar,
 } from '../components/UI';
-import { carregarChaves, souAdminNoServidor } from '../lib/chaves';
+import { carregarChaves, souAdminNoServidor, DIAS_DO_RECADO } from '../lib/chaves';
 import Acervo from '../components/Acervo';
 import Medicao from '../components/Medicao';
 import Numeros from '../components/Numeros';
@@ -430,7 +430,7 @@ export default function Admin() {
           </div>
         </div>
         <Field label="Título"><Input value={recado.titulo} onChange={(e) => setRecado({ ...recado, titulo: e.target.value })} placeholder="Ex.: Liga aberta" /></Field>
-        <Field label="Texto" hint="Deixe vazio pra não mostrar nada.">
+        <Field label="Texto" hint={`Some sozinho ${DIAS_DO_RECADO} dias depois de salvar. Deixe vazio pra tirar agora.`}>
           <Textarea value={recado.texto} onChange={(e) => setRecado({ ...recado, texto: e.target.value })} />
         </Field>
         <div className="grid g2" style={{ gap: 10 }}>

@@ -126,12 +126,16 @@ export async function chavesAntesDaTela(esperaMs = 3000) {
 }
 
 /* ---------- recado geral ---------- */
+/* o recado some sozinho uma semana depois de publicado; salvar de novo no painel recomeça a conta */
+export const DIAS_DO_RECADO = 7;
+export const recadoVale = (r, agora = Date.now()) =>
+  !!r?.texto && agora - Date.parse(r.atualizado) < DIAS_DO_RECADO * 86400000;
+
 export async function carregarRecado() {
   if (!supabase || !ligada('aviso_global')) return null;
   try {
     const { data } = await supabase.from('recado').select('*').eq('id', 1).single();
-    if (!data?.texto) return null;
-    return data;
+    return recadoVale(data) ? data : null;
   } catch {
     return null;
   }

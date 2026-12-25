@@ -67,6 +67,13 @@ await db.techniques.update(tec.id, { ...(await db.techniques.get(tec.id)), detal
 ok('edição e criação do aluno entram na fila', fila.map((x) => x.tabela), ['techniques', 'partners', 'partners', 'techniques']);
 ok('técnica que o aluno mexeu deixa de ser semente', sementeIntacta('techniques', await db.techniques.get(tec.id)), false);
 
+/* ---------- o recado do painel some sozinho ---------- */
+const { recadoVale } = await import('../src/lib/chaves.js');
+const dia = 86400000;
+const recadoDe = (dias, texto = 'Aula nova') => recadoVale({ texto, atualizado: new Date(Date.now() - dias * dia).toISOString() });
+ok('recado novo aparece, com 6 dias também, com 8 some', [recadoDe(0), recadoDe(6), recadoDe(8)], [true, true, false]);
+ok('recado vazio não aparece', [recadoDe(0, ''), recadoVale(null)], [false, false]);
+
 /* ---------- treinos repetidos pelo toque duplo no salvar ---------- */
 const { limparTreinosRepetidos } = await import('../src/db/db.js');
 await db.sessions.clear(); await db.rolls.clear(); await db.pontos.clear();

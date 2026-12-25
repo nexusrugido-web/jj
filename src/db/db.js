@@ -230,12 +230,14 @@ export async function renomearTecnicas() {
   const trocaLista = (l) => (Array.isArray(l) ? l.map(troca) : l);
   const mudou = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
 
-  for (const t of await db.techniques.toArray()) {
-    /* a biblioteca é igual em todo aparelho: a troca fica só aqui (__local),
-       sem subir. Cada aparelho faz a sua. */
-    const novo = nomeFinal(t.nome);
-    if (novo !== t.nome) await db.techniques.update(t.id, { nome: novo, __local: Math.random() });
-  }
+  await db.transaction('rw', db.techniques, async () => {
+    for (const t of await db.techniques.toArray()) {
+      /* a biblioteca é igual em todo aparelho: a troca fica só aqui (__local),
+         sem subir. Cada aparelho faz a sua. */
+      const novo = nomeFinal(t.nome);
+      if (novo !== t.nome) await db.techniques.update(t.id, { nome: novo, __local: Math.random() });
+    }
+  });
   for (const s of await db.sessions.toArray()) {
     const foco = (s.focoTecnicas || []).map((f) => ({ ...f, nome: troca(f.nome) }));
     const doDia = trocaLista(s.tecnicasDoDia);
@@ -304,17 +306,19 @@ export async function arrumarBiblioteca() {
     cat[c.slug] = await db.categories.add({ ...c, uid: uidEstavel(chaveNome('categories', c.nome)), arquivada: 0, criadoEm: Date.now(), __local: 1 });
   }
   const pos = Object.fromEntries((await db.positions.toArray()).filter((p) => p.slug).map((p) => [p.slug, p.id]));
-  for (const t of await db.techniques.toArray()) {
-    const a = ARRUMAR[t.nome];
-    if (!a) continue;
-    const patch = {};
-    if (a.cat && cat[a.cat]) patch.categoriaId = cat[a.cat];
-    if (a.de && pos[a.de]) patch.origemId = pos[a.de];
-    if (a.para && pos[a.para]) patch.destinoId = pos[a.para];
-    if (a.tags) patch.tags = [...new Set([...(t.tags || []), ...a.tags])];
-    /* a biblioteca é igual em todo aparelho: fica só aqui, sem subir */
-    if (Object.keys(patch).length) await db.techniques.update(t.id, { ...patch, __local: Math.random() });
-  }
+  await db.transaction('rw', db.techniques, async () => {
+    for (const t of await db.techniques.toArray()) {
+      const a = ARRUMAR[t.nome];
+      if (!a) continue;
+      const patch = {};
+      if (a.cat && cat[a.cat]) patch.categoriaId = cat[a.cat];
+      if (a.de && pos[a.de]) patch.origemId = pos[a.de];
+      if (a.para && pos[a.para]) patch.destinoId = pos[a.para];
+      if (a.tags) patch.tags = [...new Set([...(t.tags || []), ...a.tags])];
+      /* a biblioteca é igual em todo aparelho: fica só aqui, sem subir */
+      if (Object.keys(patch).length) await db.techniques.update(t.id, { ...patch, __local: Math.random() });
+    }
+  });
   await setMeta('biblioteca_v3', true);
 }
 
@@ -329,23 +333,22 @@ export async function ensureSeed() {
         for (const p of SEED.positions) posMap[p.slug] = await db.positions.add({ ...p, uid: uidEstavel(chaveNome('positions', p.nome)), arquivada: 0, criadoEm: Date.now(), __local: 1 });
         const catMap = {};
         for (const c of SEED.categories) catMap[c.slug] = await db.categories.add({ ...c, uid: uidEstavel(chaveNome('categories', c.nome)), arquivada: 0, criadoEm: Date.now(), __local: 1 });
-        for (const t of SEED.techniques) {
-          await db.techniques.add({
-            uid: uidEstavel(chaveNome('techniques', t.antigo || t.pt)),
-            nome: t.pt, nomeEn: t.en || '',
-            categoriaId: catMap[t.cat] ?? null,
-            origemId: posMap[t.from] ?? null,
-            destinoId: posMap[t.to] ?? null,
-            modo: t.modo || 'ambos',
-            faixaMin: t.faixaMin || 'branca',
-            restricao: t.restricao || '',
-            nomeJp: t.nomeJp || '',
-            nivelSugerido: t.nivel_sugerido || '',
-            status: 'nao_iniciada', nivel: 0, favorita: 0,
-            tags: t.tags || [], video: '', detalhes: '',
-            arquivada: 0, criadoEm: Date.now(), __local: 1,
-          });
-        }
+        /* de uma vez: uma por uma segurava a primeira abertura */
+        await db.techniques.bulkAdd(SEED.techniques.map((t) => ({
+          uid: uidEstavel(chaveNome('techniques', t.antigo || t.pt)),
+          nome: t.pt, nomeEn: t.en || '',
+          categoriaId: catMap[t.cat] ?? null,
+          origemId: posMap[t.from] ?? null,
+          destinoId: posMap[t.to] ?? null,
+          modo: t.modo || 'ambos',
+          faixaMin: t.faixaMin || 'branca',
+          restricao: t.restricao || '',
+          nomeJp: t.nomeJp || '',
+          nivelSugerido: t.nivel_sugerido || '',
+          status: 'nao_iniciada', nivel: 0, favorita: 0,
+          tags: t.tags || [], video: '', detalhes: '',
+          arquivada: 0, criadoEm: Date.now(), __local: 1,
+        })));
         for (const b of SEED.breathProtocols) await db.breathProtocols.add({ ...b, uid: uidEstavel(chaveNome('breathProtocols', b.nome)), arquivada: 0, criadoEm: Date.now() });
         for (const e of SEED.exercises) await db.exercises.add({ ...e, uid: uidEstavel(chaveNome('exercises', e.nome)), arquivada: 0, criadoEm: Date.now() });
         await db.meta.put({ key: 'settings', value: DEFAULT_SETTINGS });
