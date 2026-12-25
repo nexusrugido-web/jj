@@ -5,7 +5,7 @@
    - fontes externas: cache-first
    Os DADOS ficam no IndexedDB, entao o app inteiro funciona sem internet. */
 
-const VERSION = 'neurojitsu-v12-18';
+const VERSION = 'neurojitsu-v12-19';
 const SHELL = `${VERSION}-shell`;
 const ASSETS = `${VERSION}-assets`;
 
@@ -273,7 +273,7 @@ function aviso(n) {
   };
   const doServidor = (acoes) => {
     const ex = n.versao != null ? EXEMPLO[tipo.split(':')[0]] : null;
-    return { titulo: ex ? ex[0] : n.title || 'NeuroJitsu', corpo: ex ? ex[1] : n.body || '', acoes };
+    return { titulo: ex ? ex[0] : n.title || 'Neuro Jitsu', corpo: ex ? ex[1] : n.body || '', acoes };
   };
   if (tipo === 'pos_treino') return doServidor([{ acao: 'treino', titulo: 'Registrar treino', rota: ROTA.treino }]);
   if (tipo === 'resumo') return doServidor([{ acao: 'liga', titulo: 'Ver a liga', rota: ROTA.liga }]);
@@ -342,7 +342,7 @@ function aviso(n) {
   /* o botão "Testar avisos" do painel: mesmo visual dos avisos de verdade */
   if (tipo === 'teste') {
     return {
-      titulo: '🥋 Teste do NeuroJitsu',
+      titulo: '🥋 Teste do Neuro Jitsu',
       corpo: 'Chegou com o app fechado? Então os avisos funcionam. Testa os botões.',
       acoes: [
         { acao: 'estudar', titulo: 'Aula rápida', rota: ROTA.estudar },
@@ -350,7 +350,7 @@ function aviso(n) {
       ],
     };
   }
-  return { titulo: n.title || 'NeuroJitsu', corpo: n.body || '', acoes: [] };
+  return { titulo: n.title || 'Neuro Jitsu', corpo: n.body || '', acoes: [] };
 }
 
 self.addEventListener('push', (event) => {
@@ -446,6 +446,9 @@ self.addEventListener('fetch', (event) => {
   // qualquer um dos dois seria guardado no lugar do app offline.
   if (url.origin === self.location.origin
       && (url.pathname.startsWith('/r/') || url.pathname.startsWith('/c/'))) return;
+
+  // Paginas publicas em HTML puro: tambem nao podem virar o app offline
+  if (url.origin === self.location.origin && /^\/(sobre|privacidade|termos)$/.test(url.pathname)) return;
 
   // Navegacao do proprio app: tenta rede, cai pro shell
   if (request.mode === 'navigate' && url.origin === self.location.origin) {

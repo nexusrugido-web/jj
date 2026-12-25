@@ -310,7 +310,7 @@ export async function desenharFigurinha({ selo, grande, sub = '', pct = null, fr
   ctx.fillStyle = '#ffffff';
   ctx.font = `700 52px ${DISPLAY}`;
   ctx.textBaseline = 'middle';
-  ctx.fillText('NeuroJitsu', MARGEM + (logo ? 110 : 0), 156);
+  ctx.fillText('Neuro Jitsu', MARGEM + (logo ? 110 : 0), 156);
   /* o selo da divisão da liga, embaixo da marca (Estadual em diante) */
   if (divisao) {
     ctx.fillStyle = acento;

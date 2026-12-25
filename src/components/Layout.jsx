@@ -68,7 +68,7 @@ export default function Layout({ rota, irPara, settings, badges = {}, sync, onIn
         <button className="brand" onClick={onComoUsar} title="Como o app funciona">
           <span className="brand-mark" />
           <div>
-            <div className="brand-name">NeuroJitsu</div>
+            <div className="brand-name">Neuro Jitsu</div>
             <div className="brand-sub">jiu-jitsu</div>
           </div>
         </button>
@@ -95,7 +95,7 @@ export default function Layout({ rota, irPara, settings, badges = {}, sync, onIn
         <div className="topbar">
           <span className="brand-mark" style={{ width: 30, height: 30, borderRadius: 9 }} />
           <div style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 16, letterSpacing: '-0.02em' }}>
-            {atual?.nome || 'NeuroJitsu'}
+            {atual?.nome || 'Neuro Jitsu'}
           </div>
           <span className="spacer" />
           {/* "como usar" explica o app inteiro: mora na home, que é

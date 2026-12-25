@@ -39,7 +39,7 @@ export default function InstallPrompt({ forcarAberto, onFechar }) {
         </span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 16, letterSpacing: '-0.02em' }}>
-            {jaInstalado ? 'Já tá instalado' : 'Instala o NeuroJitsu no celular'}
+            {jaInstalado ? 'Já tá instalado' : 'Instala o Neuro Jitsu no celular'}
           </div>
           <p className="tiny muted" style={{ marginTop: 2 }}>
             {jaInstalado

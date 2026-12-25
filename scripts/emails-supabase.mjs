@@ -23,7 +23,7 @@ const pagina = ({ previa, titulo, texto, acao, rodape }) => `<!DOCTYPE html>
 <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:480px;${FONTE}">
 <tr><td align="center" style="padding-bottom:24px">
 <img src="${APP}/icon-192.png" width="84" height="84" alt="" style="display:block;border:0;border-radius:20px">
-<p style="margin:14px 0 0;font-size:20px;font-weight:800;color:#e8e6e1">Neuro<span style="color:#F0A830">Jitsu</span></p>
+<p style="margin:14px 0 0;font-size:20px;font-weight:800;color:#e8e6e1">Neuro <span style="color:#F0A830">Jitsu</span></p>
 </td></tr>
 <tr><td height="4" style="padding:0;font-size:0;line-height:0"><table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr><td width="50%" height="4" bgcolor="#2F6BFF" style="border-radius:4px 0 0 0;font-size:0;line-height:0">&nbsp;</td><td width="50%" height="4" bgcolor="#E5262B" style="border-radius:0 4px 0 0;font-size:0;line-height:0">&nbsp;</td></tr></table></td></tr>
 <tr><td bgcolor="#16181B" style="padding:32px 28px;border-radius:0 0 16px 16px">
@@ -35,32 +35,32 @@ const pagina = ({ previa, titulo, texto, acao, rodape }) => `<!DOCTYPE html>
 
 const MESMO = 'Abra no mesmo aparelho e navegador em que você fez o pedido.';
 const EMAILS = {
-  confirmation: ['Confirme seu e-mail no NeuroJitsu', {
+  confirmation: ['Confirme seu e-mail no Neuro Jitsu', {
     previa: 'Falta só um toque para começar.', titulo: 'Falta só um toque',
     texto: `Confirme seu e-mail para ativar a conta e registrar seu primeiro treino. ${MESMO}`,
     acao: botao('Confirmar meu e-mail'), rodape: 'O link vale por 1 hora. Não criou essa conta? Ignore este e-mail.',
   }],
-  recovery: ['Crie uma senha nova no NeuroJitsu', {
+  recovery: ['Crie uma senha nova no Neuro Jitsu', {
     previa: 'Use o link para escolher outra senha.', titulo: 'Vamos trocar sua senha',
     texto: `Recebemos um pedido para trocar a senha da sua conta. ${MESMO}`,
     acao: botao('Criar senha nova'), rodape: 'O link vale por 1 hora. Não foi você? Ignore: sua senha continua a mesma.',
   }],
-  email_change: ['Confirme seu e-mail novo no NeuroJitsu', {
+  email_change: ['Confirme seu e-mail novo no Neuro Jitsu', {
     previa: 'Confirme a troca de e-mail da sua conta.', titulo: 'Confirme a troca de e-mail',
     texto: 'Sua conta vai passar a usar {{ .NewEmail }}. A troca só vale depois de confirmada.',
     acao: botao('Confirmar a troca'), rodape: 'O link vale por 1 hora. Não foi você? Não confirme e troque sua senha no app.',
   }],
-  magic_link: ['Seu link para entrar no NeuroJitsu', {
+  magic_link: ['Seu link para entrar no Neuro Jitsu', {
     previa: 'Entre sem digitar a senha.', titulo: 'Entre com um toque',
     texto: `Use o botão para entrar na sua conta. ${MESMO}`,
-    acao: botao('Entrar no NeuroJitsu'), rodape: 'O link vale por 1 hora e só funciona uma vez. Não foi você? Ignore este e-mail.',
+    acao: botao('Entrar no Neuro Jitsu'), rodape: 'O link vale por 1 hora e só funciona uma vez. Não foi você? Ignore este e-mail.',
   }],
-  invite: ['Você foi convidado para o NeuroJitsu', {
+  invite: ['Você foi convidado para o Neuro Jitsu', {
     previa: 'Seu convite chegou.', titulo: 'Seu convite chegou',
-    texto: 'Você foi convidado para treinar com o NeuroJitsu. Aceite para criar sua conta.',
+    texto: 'Você foi convidado para treinar com o Neuro Jitsu. Aceite para criar sua conta.',
     acao: botao('Aceitar convite'), rodape: 'O link vale por 1 hora. Não esperava este convite? Ignore este e-mail.',
   }],
-  reauthentication: ['Seu código do NeuroJitsu', {
+  reauthentication: ['Seu código do Neuro Jitsu', {
     previa: 'Digite o código no app.', titulo: 'Seu código de verificação',
     texto: 'Digite este código no app para confirmar que é você.',
     acao: codigo, rodape: 'O código vale por 1 hora. Não passe para ninguém. Não foi você? Troque sua senha no app.',

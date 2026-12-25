@@ -83,7 +83,8 @@ export const servidor = http.createServer(async (req, res) => {
     if (curto) return await chamar(curto[1] === 'r' ? r : c, req, res, { c: curto[2] });
     if (rota.startsWith('/api/')) { res.statusCode = 404; return res.end(); }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.statusCode = 405; return res.end(); }
-    await arquivo(req, res, rota);
+    /* paginas em HTML puro, feitas por scripts/paginas-publicas.mjs */
+    await arquivo(req, res, /^\/(sobre|privacidade|termos)$/.test(rota) ? `${rota}.html` : rota);
   } catch (e) {
     const status = e.status || (e instanceof URIError || e.code === 'ERR_INVALID_URL' ? 400 : 500);
     if (status === 500) console.error('[servidor]', e);

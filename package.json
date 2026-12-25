@@ -6,7 +6,7 @@
   "description": "Tatame OS — sistema pessoal de evolucao em Jiu-Jitsu (PWA offline-first)",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/paginas-publicas.mjs",
     "preview": "vite preview",
     "publicar": "bash scripts/publicar-vps.sh",
     "start": "node servidor.mjs",

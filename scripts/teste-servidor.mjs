@@ -32,6 +32,12 @@ let x = await pedir('/');
 assert.equal(x.status, 200);
 const js = x.texto.match(/\/assets\/[^"]+\.js/)[0];
 assert.match((await pedir('/?go=metas')).texto, /<div id="root"/);
+for (const [rota, trecho] of [['/sobre', /caderno de treino/], ['/privacidade', /Lei Geral de Prote/], ['/termos', /Assinatura/]]) {
+  const { texto } = await pedir(rota);
+  assert.match(texto, trecho, `${rota} se le sem login`);
+  assert.match(texto, /<title>[^<]*Neuro Jitsu/);
+  assert.doesNotMatch(texto, /<script|id="root"/, `${rota} nao depende de JavaScript`);
+}
 assert.match((await pedir('/qualquer/tela')).texto, /<div id="root"/, 'tela do app cai no index');
 x = await pedir(js, { headers: { 'accept-encoding': 'gzip' } });
 assert.equal(x.h['content-encoding'], 'gzip');

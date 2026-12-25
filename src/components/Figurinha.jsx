@@ -19,7 +19,7 @@ import { useMinhaDivisao, nomeDivisao } from '../lib/liga';
 
    A pessoa escolhe o fundo, se sai com frase de impacto (e troca
    por outra) e a cor. Tudo é de graça, porque cada post leva o
-   NeuroJitsu pra quem ainda não conhece; só as cores extras são
+   Neuro Jitsu pra quem ainda não conhece; só as cores extras são
    do Premium, e a prévia mostra elas antes de pedir pra assinar.
 
    dados  { selo, grande, sub, pct, faixa }

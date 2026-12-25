@@ -19,7 +19,7 @@ const CONTATO = 'batistavisuais@gmail.com';
 export function Termos({ onVoltar }) {
   return (
     <Documento titulo="Termos de uso" onVoltar={onVoltar}>
-      <Bloco titulo="O que é o NeuroJitsu">
+      <Bloco titulo="O que é o Neuro Jitsu">
         <p>
           É um caderno de treino de jiu-jitsu. Você registra o que aconteceu no tatame e o app organiza
           isso em números, gráficos e sugestões de estudo.
@@ -116,6 +116,10 @@ export function Privacidade({ onVoltar }) {
       <Bloco titulo="O que guardamos">
         <ul>
           <li>Nome e e-mail, se você criar conta.</li>
+          <li>
+            Se você entrar com o Google: o nome, o e-mail e a foto de perfil que ele nos envia, só pra criar e
+            identificar a sua conta. O app não acessa o seu Gmail, os seus contatos nem os seus arquivos do Google.
+          </li>
           <li>O que você registra: treinos, rolas, técnicas, metas, lesões e aulas vistas.</li>
           <li>Faixa, academia, professor e parceiros de treino, se você preencher.</li>
           <li>Peso e o que você registrar em Nutrição, Lesões e Força, se usar essas partes.</li>

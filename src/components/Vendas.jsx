@@ -16,7 +16,7 @@ import { baixarPlanilha } from '../lib/planilha';
    e é por isso que todo link divulgado precisa sair daqui.
 
    Produtos: a Hotmart manda aviso de todos os produtos da conta.
-   Só gera acesso ao app o que estiver marcado como NeuroJitsu.
+   Só gera acesso ao app o que estiver marcado como Neuro Jitsu.
    ============================================================ */
 
 const CANAIS = [
@@ -139,7 +139,7 @@ export default function Vendas() {
           <TriangleAlert size={15} className="valida-ico" style={{ color: 'var(--roar)' }} />
           <p className="micro muted" style={{ lineHeight: 1.65, flex: 1 }}>
             {semClassificar === 1 ? 'Um produto da Hotmart está' : `${semClassificar} produtos da Hotmart estão`} esperando
-            você dizer se é do NeuroJitsu. Enquanto isso, as vendas dele ficam guardadas e ninguém ganha acesso.
+            você dizer se é do Neuro Jitsu. Enquanto isso, as vendas dele ficam guardadas e ninguém ganha acesso.
           </p>
           <Btn size="sm" variant="primary" onClick={() => setAba('produtos')}>Resolver</Btn>
         </div>
@@ -592,7 +592,7 @@ function Produtos({ produtos, recarregar }) {
     const { data, error } = await supabase.rpc('produto_classificar', { p_id: p.id, p_tipo: tipo });
     setMexendo(null);
     if (error) { toast('Não consegui salvar', 'err'); return; }
-    toast(tipo === 'neurojitsu' ? `Marcado como NeuroJitsu. ${data}.` : `Marcado como de fora. ${data}.`);
+    toast(tipo === 'neurojitsu' ? `Marcado como Neuro Jitsu. ${data}.` : `Marcado como de fora. ${data}.`);
     recarregar();
   }
 
@@ -613,7 +613,7 @@ function Produtos({ produtos, recarregar }) {
   return (
     <Card>
       <p className="micro muted" style={{ marginBottom: 14, lineHeight: 1.7 }}>
-        A Hotmart avisa sobre todos os produtos da sua conta, inclusive coprodução. Só o que for NeuroJitsu libera
+        A Hotmart avisa sobre todos os produtos da sua conta, inclusive coprodução. Só o que for Neuro Jitsu libera
         acesso ao app e entra na recuperação. Mudar a classificação vale na hora, inclusive pro que estava esperando.
       </p>
       <div className="col">
@@ -623,7 +623,7 @@ function Produtos({ produtos, recarregar }) {
               <div className="row wrap" style={{ gap: 7 }}>
                 <span className="tiny" style={{ fontWeight: 600 }}>{p.nome || 'sem nome'}</span>
                 {!p.tipo && <Chip tone="warn dot">esperando você</Chip>}
-                {p.tipo === 'neurojitsu' && <Chip tone="jade dot">NeuroJitsu</Chip>}
+                {p.tipo === 'neurojitsu' && <Chip tone="jade dot">Neuro Jitsu</Chip>}
                 {p.tipo === 'fora' && <Chip>de fora</Chip>}
               </div>
               <div className="micro muted" style={{ marginTop: 4 }}>
@@ -632,7 +632,7 @@ function Produtos({ produtos, recarregar }) {
             </div>
             <div className="row" style={{ gap: 6 }}>
               <Btn size="xs" variant={p.tipo === 'neurojitsu' ? 'primary' : 'ghost'} disabled={mexendo === p.id || p.tipo === 'neurojitsu'}
-                onClick={() => classificar(p, 'neurojitsu')}>É do NeuroJitsu</Btn>
+                onClick={() => classificar(p, 'neurojitsu')}>É do Neuro Jitsu</Btn>
               <Btn size="xs" variant="ghost" disabled={mexendo === p.id || p.tipo === 'fora'}
                 onClick={() => classificar(p, 'fora')}>Não é</Btn>
             </div>

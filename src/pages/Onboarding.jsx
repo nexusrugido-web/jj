@@ -183,7 +183,7 @@ export default function Onboarding({ settings, salvarSettings, acesso, onPronto 
         <div className="row" style={{ gap: 12, marginBottom: 18 }}>
           <span className="brand-mark" style={{ width: 40, height: 40, borderRadius: 12 }} />
           <div style={{ flex: 1 }}>
-            <div className="brand-name" style={{ fontSize: 17 }}>NeuroJitsu</div>
+            <div className="brand-name" style={{ fontSize: 17 }}>Neuro Jitsu</div>
             <div className="brand-sub">{PASSOS[passo].rotulo}</div>
           </div>
           <span className="micro muted num">{passo + 1} de {PASSOS.length}</span>
@@ -220,7 +220,7 @@ export default function Onboarding({ settings, salvarSettings, acesso, onPronto 
                 }} autoFocus />
               {i != null && i < IDADE_MINIMA && (
                 <p className="tiny" style={{ color: 'var(--roar)', lineHeight: 1.6 }}>
-                  O NeuroJitsu é pra quem tem {IDADE_MINIMA} anos ou mais.
+                  O Neuro Jitsu é pra quem tem {IDADE_MINIMA} anos ou mais.
                 </p>
               )}
               {i != null && i >= IDADE_MINIMA && i < IDADE_SEM_RESPONSAVEL && (

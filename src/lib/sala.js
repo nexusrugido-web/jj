@@ -67,7 +67,7 @@ export const linkDaSala = (codigo) => `${location.origin}/?go=amigos&sala=${codi
 
 /* no celular abre a folha de compartilhar; no computador, o WhatsApp */
 export async function convidar(codigo) {
-  const texto = `Bora competir na minha sala do NeuroJitsu? A semana vale pontos de treino, aula e quiz. Entra por aqui: ${linkDaSala(codigo)}`;
+  const texto = `Bora competir na minha sala do Neuro Jitsu? A semana vale pontos de treino, aula e quiz. Entra por aqui: ${linkDaSala(codigo)}`;
   try {
     if (navigator.share) { await navigator.share({ text: texto }); return 'compartilhado'; }
   } catch (e) {

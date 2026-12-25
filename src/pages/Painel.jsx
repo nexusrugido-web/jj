@@ -586,7 +586,7 @@ Toda vez que você marca um ponto, o app anota a posição que veio junto. Passa
       <Sheet aberto={conviteIa} onClose={() => setConviteIa(false)} titulo="">
         <Convite
           recurso="ia"
-          marca="NeuroJitsu"
+          marca="Neuro Jitsu"
           titulo="Análise IA"
           texto="A IA lê os seus treinos, rolas e técnicas e diz em poucas linhas o que os seus números mostram, e o que fazer no próximo treino."
           itens={[

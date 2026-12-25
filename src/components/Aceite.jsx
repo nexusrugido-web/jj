@@ -27,7 +27,7 @@ export default function Aceite({ onAceitar, onSair, irPara }) {
         <div className="entrada-topo">
           <span className="brand-mark" />
           <div className="entrada-marca">
-            <span className="entrada-nome">NeuroJitsu</span>
+            <span className="entrada-nome">Neuro Jitsu</span>
             <span className="entrada-sub">antes de começar</span>
           </div>
         </div>
@@ -53,7 +53,7 @@ export default function Aceite({ onAceitar, onSair, irPara }) {
           <button type="button" className={`aceite ${limites ? 'on' : ''}`} onClick={() => setLimites(!limites)}>
             <span className="aceite-caixa"><Check size={12} strokeWidth={3} /></span>
             <span className="aceite-txt">
-              Entendo que o NeuroJitsu organiza os meus treinos e sugere o que estudar, mas não substitui o meu
+              Entendo que o Neuro Jitsu organiza os meus treinos e sugere o que estudar, mas não substitui o meu
               professor nem orientação médica.
             </span>
           </button>

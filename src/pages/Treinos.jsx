@@ -1030,7 +1030,7 @@ export default function Treinos() {
         <Convite
           recurso="voz"
           icone={Mic}
-          marca="NeuroJitsu"
+          marca="Neuro Jitsu"
           titulo="Registrar falando"
           texto="Saiu do treino cansado? Conta como foi, do jeito que contaria pro parceiro, e o app monta o treino inteiro pra você só conferir."
           itens={[

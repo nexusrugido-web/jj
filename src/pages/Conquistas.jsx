@@ -259,7 +259,7 @@ export default function Conquistas() {
                 <Compartilhar
                   soIcone
                   tipo="marco"
-                  dados={{ titulo: g.tipo === 'faixa' ? `Faixa ${nomeDaFaixa(g.faixa)}` : `${g.graus}º grau`, texto: 'Graduação registrada no NeuroJitsu.' }}
+                  dados={{ titulo: g.tipo === 'faixa' ? `Faixa ${nomeDaFaixa(g.faixa)}` : `${g.graus}º grau`, texto: 'Graduação registrada no Neuro Jitsu.' }}
                   texto={g.tipo === 'faixa' ? `Faixa ${nomeDaFaixa(g.faixa)}.` : `${g.graus}º grau.`}
                   figura={figuraDaGraduacao(g, sessions, graduacoes[i + 1]?.data || settings.inicioTreino || null)}
                   frases="graduacao"

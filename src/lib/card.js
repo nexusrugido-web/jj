@@ -40,7 +40,7 @@ export async function compartilhar(tipo, dados, texto) {
 
   try {
     if (navigator.share) {
-      await navigator.share({ title: 'NeuroJitsu', text: texto, url });
+      await navigator.share({ title: 'Neuro Jitsu', text: texto, url });
       return 'compartilhado';
     }
     await navigator.clipboard.writeText(url);

@@ -176,7 +176,7 @@ export default function Ajustes() {
       <Card>
         <div className="card-head"><h2 className="h-sec">Sobre</h2></div>
         <p className="tiny muted">
-          NeuroJitsu, sistema pessoal de evolução em Jiu-Jitsu. Feito pra ser rápido de preencher no vestiário
+          Neuro Jitsu, sistema pessoal de evolução em Jiu-Jitsu. Feito pra ser rápido de preencher no vestiário
           e honesto na hora de mostrar onde está o buraco no seu jogo.
         </p>
         <p className="micro muted" style={{ marginTop: 10 }}>

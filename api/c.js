@@ -81,11 +81,11 @@ function pagina(tipo, d) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${esc(c.titulo)} — NeuroJitsu</title>
+<title>${esc(c.titulo)} — Neuro Jitsu</title>
 <meta name="description" content="${esc(c.texto)}">
 
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="NeuroJitsu">
+<meta property="og:site_name" content="Neuro Jitsu">
 <meta property="og:title" content="${esc(c.titulo)}">
 <meta property="og:description" content="${esc(c.texto)}">
 <meta property="og:image" content="${SITE}/icon-512.png">
@@ -157,7 +157,7 @@ function pagina(tipo, d) {
 <main>
   <div class="card">
     <div class="dentro">
-      <div class="marca">NeuroJitsu</div>
+      <div class="marca">Neuro Jitsu</div>
       ${c.numero !== null
         ? `<div class="num">${esc(c.numero)}</div><div class="rot">${esc(c.rotulo)}</div>`
         : `<div class="tit">${esc(c.titulo)}</div>`}
@@ -169,7 +169,7 @@ function pagina(tipo, d) {
     </div>
   </div>
   <a class="cta" href="${SITE}/?de=card">Começar a minha</a>
-  <p class="rodape">O NeuroJitsu transforma o seu histórico de rolas em diagnóstico do seu jogo.</p>
+  <p class="rodape">O Neuro Jitsu transforma o seu histórico de rolas em diagnóstico do seu jogo.</p>
 </main>
 </body>
 </html>`;

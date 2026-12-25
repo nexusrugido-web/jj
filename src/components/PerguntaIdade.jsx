@@ -26,7 +26,7 @@ export default function PerguntaIdade({ pausado = false }) {
       </p>
       <Input type="number" inputMode="numeric" value={ano} placeholder="Ex.: 1998" onChange={(e) => setAno(e.target.value.slice(0, 4))} />
       {i != null && i < IDADE_MINIMA && (
-        <p className="tiny" style={{ color: 'var(--roar)', lineHeight: 1.6 }}>O NeuroJitsu é pra quem tem {IDADE_MINIMA} anos ou mais.</p>
+        <p className="tiny" style={{ color: 'var(--roar)', lineHeight: 1.6 }}>O Neuro Jitsu é pra quem tem {IDADE_MINIMA} anos ou mais.</p>
       )}
       {i != null && i >= IDADE_MINIMA && i < IDADE_SEM_RESPONSAVEL && (
         <button type="button" className={`opcao-meta ${responsavel ? 'on' : ''}`} onClick={() => setResponsavel(!responsavel)}>

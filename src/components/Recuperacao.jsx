@@ -58,7 +58,7 @@ const CAMPOS = [
 
 const EXEMPLO = {
   nome: 'Rafael',
-  produto: 'NeuroJitsu',
+  produto: 'Neuro Jitsu',
   link: 'app.nexusrugido.com/r/k3f9a2c1d0',
   pix: '00020101021226900014br.gov.bcb.pix2568pix...6304152F',
 };
@@ -626,7 +626,7 @@ function Mensagens({ etapas, setEtapas, motivos, setMotivos, ajuste, recarregar 
               <div className="rec-celular">
                 <div className="rec-celular-topo">
                   <span className="brand-mark" style={{ width: 22, height: 22, borderRadius: 7 }} />
-                  <span className="micro" style={{ fontWeight: 600 }}>NeuroJitsu</span>
+                  <span className="micro" style={{ fontWeight: 600 }}>Neuro Jitsu</span>
                 </div>
                 {baloes.map((b, i) => (
                   <div key={i} className={`rec-balao ${i > 0 ? 'seguinte' : ''}`}>
