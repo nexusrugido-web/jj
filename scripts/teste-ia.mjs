@@ -15,7 +15,7 @@ let enviado = null; /* o que foi pro Whisper */
 globalThis.fetch = async (url, opts = {}) => {
   const token = String(opts.headers?.Authorization || '').replace('Bearer ', '');
   const json = (corpo, ok = true) => ({ ok, status: ok ? 200 : 401, json: async () => corpo, text: async () => JSON.stringify(corpo) });
-  if (url.includes('/auth/v1/user')) return json({ id: token }, ['aluno', 'premium', 'admin', 'insistente'].includes(token));
+  if (url.includes('/auth/v1/user')) return json({ id: token }, ['aluno', 'premium', 'admin', 'insistente', 'loop', 'livro'].includes(token));
   if (url.includes('/rpc/sou_admin')) return json(token === 'admin');
   if (url.includes('/rest/v1/chave')) return json([{ ligada: cobranca }]);
   if (url.includes('/rpc/meu_acesso')) return json([{ premium: token === 'premium' }]);
@@ -67,6 +67,26 @@ let ultimo;
 for (let i = 0; i < 21; i++) ultimo = await chamar('autopreencher', 'insistente');
 ok('a 21ª chamada da mesma conta no minuto é barrada, mesmo trocando de IP', ultimo, 429);
 ok('e as outras contas seguem usando', await chamar('analisar', 'premium'), 200);
+
+/* o teto por dia: o relógio anda 1 minuto por chamada, pra não cair no limite do minuto */
+const relogio = Date.now;
+let andou = 0;
+Date.now = () => relogio() + andou;
+const emLoop = async (quem, acao) => { let certas = 0; for (let i = 0; i < 65; i++) { andou += 61_000; if (await chamar(acao, quem) === 200) certas++; } return certas; };
+ok('a mesma conta usa a IA 60 vezes no dia, e para', await emLoop('loop', 'autopreencher'), 60);
+ok('e o aviso diz que é o limite do dia', /por hoje/.test(corpo.erro), true);
+ok('admin não tem teto por dia', await emLoop('admin', 'classificar_videos'), 65);
+Date.now = relogio;
+
+cobranca = false;
+const livro = 'x'.repeat(200_000);
+ok('um livro no resumo não vai pra Groq', await chamar('analisar', 'livro', { resumo: { livro } }), 413);
+ok('um livro escondido na lista de técnicas também não', await chamar('ler_treino', 'livro', { tecnicas: [livro] }), 413);
+ok('nome gigante é cortado e segue', await chamar('autopreencher', 'livro', { nome: livro }), 200);
+ok('diário cheio de verdade passa', await chamar('ler_treino', 'livro', {
+  texto: 'x'.repeat(6000), tecnicas: Array(900).fill('Raspagem da meia-guarda profunda'), parceiros: Array(300).fill('Joao da Silva Pereira'),
+  finalizacoes: Array(300).fill('Estrangulamento com a lapela'), posicoes: Array(60).fill('meia-guarda: Meia-guarda profunda'),
+}), 200);
 
 /* registrar falando é do Premium, a transcrição e a leitura */
 cobranca = true;

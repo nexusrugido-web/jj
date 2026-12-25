@@ -13,7 +13,7 @@ const pg = new PGlite();
 await pg.exec(`
   create role anon; create role authenticated;
   create schema auth;
-  create table auth.users(id uuid primary key);
+  create table auth.users(id uuid primary key, email text);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
   create function public.hoje_br() returns date language sql stable as $$ select current_date $$;
   create function public.sou_admin() returns boolean language sql as $$ select current_setting('test.admin',true)='on' $$;
@@ -24,10 +24,13 @@ await pg.exec(`
 const sql = await fs.readFile(new URL('../supabase/41-presente-e-funil.sql', import.meta.url), 'utf8');
 await pg.exec(sql);
 await pg.exec(sql); // reexecução segura
+const sql74 = await fs.readFile(new URL('../supabase/74-presente-por-email.sql', import.meta.url), 'utf8');
+await pg.exec(sql74);
+await pg.exec(sql74);
 
 const novo = '00000000-0000-0000-0000-00000000a001';
 const assinante = '00000000-0000-0000-0000-00000000a002';
-await pg.query('insert into auth.users values ($1),($2)', [novo, assinante]);
+await pg.query('insert into auth.users values ($1, $3),($2, $4)', [novo, assinante, 'joao.silva@gmail.com', 'ana@uol.com.br']);
 const como = (u) => pg.exec(`set test.uid='${u}'`);
 const acesso = async () => (await pg.query('select * from public.meu_acesso()')).rows[0];
 let falhas = 0;
@@ -56,6 +59,19 @@ ok('assinou depois do presente: vale a assinatura', [a.premium, a.status], [true
 await pg.query("insert into assinatura(user_id, plano, status, vence_em) values ($1, 'Mensal', 'expirada', now() - interval '3 days')", [assinante]);
 await como(assinante);
 ok('quem já assinou não ganha presente', (await pg.query('select public.ganhar_presente() as v')).rows[0].v, null);
+
+const ganhou = async (n, email) => {
+  const id = `00000000-0000-0000-0000-00000000b00${n}`;
+  await pg.query('insert into auth.users values ($1, $2)', [id, email]);
+  await como(id);
+  return (await pg.query('select public.ganhar_presente() as v')).rows[0].v?.ganhou ?? null;
+};
+ok('o mesmo Gmail com +1 não ganha de novo', await ganhou(1, 'joaosilva+1@gmail.com'), null);
+ok('nem trocando os pontos e as maiúsculas', await ganhou(2, 'J.oaoSilva@googlemail.com'), null);
+ok('ponto fora do Gmail é outra pessoa', [await ganhou(3, 'joao.silva@uol.com.br'), await ganhou(4, 'joaosilva@uol.com.br')], [true, true]);
+await pg.exec("delete from funil_evento");
+await pg.query("insert into funil_evento (user_id, dia, passo) values ($1, public.hoje_br(), 'presente')", [novo]);
+await como(assinante);
 
 await pg.query("select public.marcar_funil('oferta_vista', 'analise')");
 await pg.query("select public.marcar_funil('oferta_vista', 'analise')");

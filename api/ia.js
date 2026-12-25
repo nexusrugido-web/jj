@@ -50,7 +50,8 @@ async function barrar(acao, req) {
   if (!SUPA || !ANON) return { status: 503, erro: 'A IA não consegue conferir a conta neste servidor.' };
   const conta = token ? await doSupabase('/auth/v1/user', token) : null;
   if (!conta?.ok) return { status: 401, erro: 'Entre na sua conta pra usar a IA.' };
-  if (!podePassar((await conta.json()).id)) return { status: 429, erro: 'Muitas chamadas seguidas. Espera um minuto.' };
+  const { id } = await conta.json();
+  if (!podePassar(id)) return { status: 429, erro: 'Muitas chamadas seguidas. Espera um minuto.' };
   const admin = await (await doSupabase('/rest/v1/rpc/sou_admin', token, {})).json().catch(() => false);
   if (acao === 'classificar_videos' && admin !== true) return { status: 403, erro: 'Só quem administra classifica vídeo.' };
   /* Análise IA e registrar falando são do Premium */
@@ -62,6 +63,7 @@ async function barrar(acao, req) {
       if (!r?.premium) return { status: 402, erro: `${NOME_PREMIUM[acao]} é do Premium.` };
     }
   }
+  if (admin !== true && !cabeNoDia(id)) return { status: 429, erro: 'Você chegou no limite de uso da IA por hoje. Amanhã libera de novo.' };
   return null;
 }
 
@@ -80,6 +82,24 @@ function podePassar(id) {
   LIMITE.set(id, recentes);
   return true;
 }
+
+/* sem teto por dia, uma conta em loop gasta a cota da Groq de todo mundo.
+   shortcut: a conta fica na memória e zera ao publicar; passar pro banco se
+   um dia houver mais de um servidor. */
+const MAX_DIA = 60;
+const USO_DIA = { dia: '', contas: new Map() };
+
+function cabeNoDia(id) {
+  const dia = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  if (USO_DIA.dia !== dia) { USO_DIA.dia = dia; USO_DIA.contas.clear(); }
+  const usos = USO_DIA.contas.get(id) || 0;
+  if (usos >= MAX_DIA) return false;
+  USO_DIA.contas.set(id, usos + 1);
+  return true;
+}
+
+/* o treino falado com as listas cheias fica perto de 50 mil letras */
+const MAX_PEDIDO = 60_000;
 
 /* ============================================================
    TRANSCREVER O TREINO FALADO
@@ -382,7 +402,9 @@ export default async function handler(req, res) {
     }
   }
 
+  if (params.nome) params.nome = String(params.nome).slice(0, 150);
   const cfg = build(params);
+  if (cfg.user.length > MAX_PEDIDO) return res.status(413).json({ erro: 'Texto grande demais pra IA. Mande um pedaço menor.' });
 
   try {
     const r = await fetch(GROQ, {
