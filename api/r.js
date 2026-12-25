@@ -13,7 +13,7 @@
 
 const URL_BANCO = process.env.VITE_SUPABASE_URL || 'https://ddtdnufgafwotgdchedr.supabase.co';
 const ANON = process.env.VITE_SUPABASE_ANON_KEY
-  || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRkdGRudWZnYWZ3b3RnZGNoZWRyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY5Nzg1NDMsImV4cCI6MjEwMjU1NDU0M30.jiXwzxgWgjSsXm08LUexakM_pPiDkpDsqTv__zz9xvg';
+  || 'sb_publishable_AyQ49r0UjuMiNiCHNj-cwg_cb7T_JuJ';
 
 /* previa de link e robo de busca. O navegador de dentro do
    Instagram e do Facebook e gente de verdade, entao nao entra. */

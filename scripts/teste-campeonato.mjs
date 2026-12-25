@@ -136,9 +136,10 @@ console.warn = () => {};
 const entrada = fs.readdirSync('dist/assets').find((f) => f.startsWith('index-') && f.endsWith('.js'));
 await import(pathToFileURL(path.resolve('dist/assets', entrada)).href);
 const esperar = (ms = 400) => new Promise((r) => setTimeout(r, ms));
-await esperar(4000);
-
 const raiz = w.document.getElementById('root');
+/* com a máquina ocupada a abertura passa de 4s */
+for (let i = 0; i < 150 && !raiz.querySelector('button'); i++) await esperar(200);
+await esperar(1000);
 const clicar = (el) => { if (!el) return false; el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true })); return true; };
 const acharBotao = (txt) => [...raiz.querySelectorAll('button')].find((b) => b.textContent.trim().toLowerCase().includes(txt));
 

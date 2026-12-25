@@ -48,9 +48,9 @@ const NOME_PREMIUM = { analisar: 'A Análise IA', transcrever: 'Registrar faland
 async function barrar(acao, req) {
   const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!SUPA || !ANON) return { status: 503, erro: 'A IA não consegue conferir a conta neste servidor.' };
-  if (!token || !(await doSupabase('/auth/v1/user', token)).ok) {
-    return { status: 401, erro: 'Entre na sua conta pra usar a IA.' };
-  }
+  const conta = token ? await doSupabase('/auth/v1/user', token) : null;
+  if (!conta?.ok) return { status: 401, erro: 'Entre na sua conta pra usar a IA.' };
+  if (!podePassar((await conta.json()).id)) return { status: 429, erro: 'Muitas chamadas seguidas. Espera um minuto.' };
   const admin = await (await doSupabase('/rest/v1/rpc/sou_admin', token, {})).json().catch(() => false);
   if (acao === 'classificar_videos' && admin !== true) return { status: 403, erro: 'Só quem administra classifica vídeo.' };
   /* Análise IA e registrar falando são do Premium */
@@ -65,17 +65,19 @@ async function barrar(acao, req) {
   return null;
 }
 
-const LIMITE = new Map(); // rate limit simples por IP
+/* por conta, nao por IP: o cabecalho do IP e quem chama que escreve,
+   e a academia inteira sai pelo mesmo wi-fi */
+const LIMITE = new Map();
 
-function podePassar(ip) {
+function podePassar(id) {
   const agora = Date.now();
   const janela = 60_000;
   const max = 20;
-  const reg = LIMITE.get(ip) || [];
+  const reg = LIMITE.get(id) || [];
   const recentes = reg.filter((t) => agora - t < janela);
   if (recentes.length >= max) return false;
   recentes.push(agora);
-  LIMITE.set(ip, recentes);
+  LIMITE.set(id, recentes);
   return true;
 }
 
@@ -360,9 +362,6 @@ export default async function handler(req, res) {
       dica: 'Adicione GROQ_API_KEY nas variáveis de ambiente da hospedagem e faça um novo deploy.',
     });
   }
-
-  const ip = (req.headers['x-forwarded-for'] || 'anon').split(',')[0].trim();
-  if (!podePassar(ip)) return res.status(429).json({ erro: 'Muitas chamadas seguidas. Espera um minuto.' });
 
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }

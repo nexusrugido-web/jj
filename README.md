@@ -132,7 +132,7 @@ Fase 2 do Premium (01/10): calculadora de horas (`CalculadoraHoras`, `ritmoPelas
 
 Backup dos dados: `npm run backup` (precisa do Docker e de `SUPABASE_DB_URL` no `.env.local`, a URI do Session pooler do Supabase). Salva um `.dump` em `Downloads/neurojitsu-v12_7/NEUROJITSU-BACKUPS` (fora do git, ficam os 10 mais novos), com os schemas public e auth; volta com `pg_restore`. `supabase/44-tamanho-do-banco.sql` (só leitura) mostra o uso dos 500 MB do plano grátis.
 
-SQL do Supabase: os arquivos de `supabase/` são a versão sem segredo; os prontos pra colar, com segredo, ficam em `Downloads/neurojitsu-v12_7/NEUROJITSU-COLAR` (fora do git). Desde 25/09 os SQLs novos são numerados em `supabase/NN-*.sql` (25 a 42).
+SQL do Supabase: os arquivos de `supabase/` são a versão sem segredo; os prontos pra colar, com segredo, ficam em `Downloads/neurojitsu-v12_7/NEUROJITSU-COLAR` (fora do git). Desde 25/09 os SQLs novos são numerados em `supabase/NN-*.sql` (25 a 42). **O que rodar no Supabase, em que ordem e o que já foi aplicado está só em `NEUROJITSU-COLAR/ORDEM-DE-EXECUCAO.md`**; SQLs antigos ficam em `NEUROJITSU-COLAR/_ARQUIVO` (não rodar) e o de restauração das aulas em `SO-EM-EMERGENCIA`.
 
 ---
 

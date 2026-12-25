@@ -15,7 +15,7 @@ let enviado = null; /* o que foi pro Whisper */
 globalThis.fetch = async (url, opts = {}) => {
   const token = String(opts.headers?.Authorization || '').replace('Bearer ', '');
   const json = (corpo, ok = true) => ({ ok, status: ok ? 200 : 401, json: async () => corpo, text: async () => JSON.stringify(corpo) });
-  if (url.includes('/auth/v1/user')) return json({}, ['aluno', 'premium', 'admin'].includes(token));
+  if (url.includes('/auth/v1/user')) return json({ id: token }, ['aluno', 'premium', 'admin', 'insistente'].includes(token));
   if (url.includes('/rpc/sou_admin')) return json(token === 'admin');
   if (url.includes('/rest/v1/chave')) return json([{ ligada: cobranca }]);
   if (url.includes('/rpc/meu_acesso')) return json([{ premium: token === 'premium' }]);
@@ -34,7 +34,7 @@ let corpo = null;
 async function chamar(acao, token, extra = {}) {
   let status = 0;
   const res = { status(s) { status = s; return this; }, json(c) { corpo = c; return this; }, end() { return this; } };
-  ip++; /* cada chamada de um "IP" diferente, pra não esbarrar no limite por minuto */
+  ip++; /* cada chamada diz vir de um IP diferente: o limite é por conta e não pode cair nessa */
   await handler({
     method: 'POST',
     headers: { 'x-forwarded-for': `10.0.0.${ip}`, ...(token ? { authorization: `Bearer ${token}` } : {}) },
@@ -62,6 +62,11 @@ cobranca = true;
 ok('cobrança ligada: Análise IA barra quem não assina', await chamar('analisar', 'aluno'), 402);
 ok('cobrança ligada: assinante usa', await chamar('analisar', 'premium'), 200);
 ok('cobrança ligada: admin usa', await chamar('analisar', 'admin'), 200);
+
+let ultimo;
+for (let i = 0; i < 21; i++) ultimo = await chamar('autopreencher', 'insistente');
+ok('a 21ª chamada da mesma conta no minuto é barrada, mesmo trocando de IP', ultimo, 429);
+ok('e as outras contas seguem usando', await chamar('analisar', 'premium'), 200);
 
 /* registrar falando é do Premium, a transcrição e a leitura */
 cobranca = true;
