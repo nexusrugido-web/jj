@@ -357,7 +357,7 @@ export default async function handler(req, res) {
   if (!key) {
     return res.status(503).json({
       erro: 'IA não configurada.',
-      dica: 'Adicione GROQ_API_KEY nas variáveis de ambiente da Vercel e faça um novo deploy.',
+      dica: 'Adicione GROQ_API_KEY nas variáveis de ambiente da hospedagem e faça um novo deploy.',
     });
   }
 
