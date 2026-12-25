@@ -278,7 +278,7 @@ export function OfertaPremium({ recurso = null, onAssinar }) {
 
       <ul className="oferta-garantias">
         <li><Check size={13} /> 7 dias de garantia: não curtiu, o dinheiro volta.</li>
-        <li><Check size={13} /> Cancela quando quiser, direto no checkout em que assinou.</li>
+        <li><Check size={13} /> Pagamento único: vale por 1 ano e não cobra de novo sozinho.</li>
         <li><Check size={13} /> Registrar treino continua grátis pra sempre, e os seus dados nunca travam.</li>
       </ul>
 
