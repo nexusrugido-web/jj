@@ -107,7 +107,7 @@ class RedeDaPagina extends React.Component {
 
   componentDidCatch(erro) {
     console.error('[tela]', erro);
-    registrarErro('tela', erro);
+    registrarErro(erro, { tipo: 'tela' });
 
     /* uma tentativa automática, e só uma. Se a segunda também
        falhar, é problema de verdade e insistir só piora. */
@@ -425,7 +425,10 @@ export default function App() {
     const novo = { ...DEFAULT_SETTINGS, ...atual, ...patch, updatedAt: depoisDe(atual) };
     settingsRef.current = novo;
     setSettings(novo);
-    try { await setMeta('settings', novo); } catch (e) { console.error('[settings]', e); }
+    try { await setMeta('settings', novo).catch(() => setMeta('settings', novo)); } catch (e) {
+      registrarErro(e, { tipo: 'settings' });
+      window.dispatchEvent(new CustomEvent('avisar-erro', { detail: 'Não consegui guardar essa mudança no aparelho. Feche e abra o app e tente de novo.' }));
+    }
     /* as configurações vão pra conta, pra voltarem num celular novo */
     enfileirarAjustes(novo).catch(() => {});
 

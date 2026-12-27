@@ -1,3 +1,4 @@
+import { buscar } from '../lib/rede';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Mic, Square, Check, Loader, TriangleAlert, RotateCcw, Sparkles, X, ShieldAlert,
@@ -184,7 +185,7 @@ export default function Voz({
     setEstado('transcrevendo');
     setErro('');
     try {
-      const resposta = await fetch('/api/ia', {
+      const resposta = await buscar('/api/ia', {
         method: 'POST',
         headers: await cabecalhoIA(),
         body: JSON.stringify({
@@ -198,7 +199,7 @@ export default function Voz({
             parceiros: [...partners].sort((x, y) => (y.criadoEm || 0) - (x.criadoEm || 0)).map((p) => p.nome),
           }),
         }),
-      });
+      }, 120000);
       const corpo = await resposta.json().catch(() => ({}));
       if (!resposta.ok) {
         setErro(erroDaResposta(resposta.status, corpo));
@@ -225,7 +226,7 @@ export default function Voz({
     setLendo(true);
     setErro('');
     try {
-      const resposta = await fetch('/api/ia', {
+      const resposta = await buscar('/api/ia', {
         method: 'POST',
         headers: await cabecalhoIA(),
         body: JSON.stringify({
@@ -238,7 +239,7 @@ export default function Voz({
           academias: academies.map((a) => a.nome),
           professores: professors.map((p) => p.nome),
         }),
-      });
+      }, 90000);
       const corpo = await resposta.json().catch(() => ({}));
       if (resposta.status === 402 || resposta.status === 401) { setErro(erroDaResposta(resposta.status, corpo)); return; }
       if (!resposta.ok || !corpo?.dados) throw new Error('falhou');

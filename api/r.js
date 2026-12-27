@@ -27,6 +27,7 @@ export default async function handler(req, res) {
   if (codigo.length >= 2) {
     try {
       const r = await fetch(`${URL_BANCO}/rest/v1/rpc/link_destino`, {
+        signal: AbortSignal.timeout(7000),
         method: 'POST',
         headers: { apikey: ANON, Authorization: `Bearer ${ANON}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ p_codigo: codigo, p_contar: !robo }),

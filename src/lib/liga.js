@@ -137,6 +137,41 @@ export function subirPraLiga() {
   return emCurso;
 }
 
+/* ============================================================
+   O MESMO PONTO NO APARELHO E NO SERVIDOR
+
+   O treino tem um número em cada aparelho: "treino:12" aqui pode ser
+   o "treino:5" de lá. Comparar pelo número dava rola em dobro em quem
+   trocava de celular, e deixava sem ponto o treino novo que caía num
+   número já usado. Ponto de treino se confere por evento e dia, na
+   quantidade, e sobe com o id permanente do treino.
+   ============================================================ */
+const DO_TREINO = /^(treino|competicao|rola):([^:]+)(.*)$/;
+const refDoPonto = (p) => p.refId || `local:${p.uid || p.id}`;
+const marcaDoPonto = (p) => (DO_TREINO.test(p.ref) ? `${p.evento}|${p.data}` : `${p.evento}|${p.ref}`);
+
+/* o que está na lista e ainda não está do outro lado */
+export function faltam(lista, jaTem) {
+  const sobra = new Map();
+  for (const p of jaTem) sobra.set(marcaDoPonto(p), (sobra.get(marcaDoPonto(p)) || 0) + 1);
+  return lista.filter((p) => {
+    const k = marcaDoPonto(p);
+    if (!sobra.get(k)) return true;
+    if (DO_TREINO.test(p.ref)) sobra.set(k, sobra.get(k) - 1);
+    return false;
+  });
+}
+
+async function refPermanente(ref) {
+  const [, tipo, numero, resto] = ref.match(DO_TREINO) || [];
+  const s = Number(numero) ? await db.sessions.get(Number(numero)) : null;
+  return s?.uid ? `${tipo}:${s.uid}${resto}` : ref;
+}
+function refDesteAparelho(ref, numeroDe) {
+  const [, tipo, uid, resto] = String(ref || '').match(DO_TREINO) || [];
+  return numeroDe.has(uid) ? `${tipo}:${numeroDe.get(uid)}${resto}` : ref;
+}
+
 async function subir() {
   const { data } = await supabase.auth.getSession();
   const uid = data?.session?.user?.id;
@@ -149,14 +184,19 @@ async function subir() {
   /* a impressão digital do que tem pra mandar: mudou, manda */
   const marca = `${uid}:${semanas[0]}:${linhas.length}:${Math.max(0, ...linhas.map((l) => l.criadoEm || 0))}`;
   if (linhas.length && (await getMeta('liga_marca', null)) !== marca) {
-    const { error } = await supabase.rpc('subir_pontos', {
-      /* o bônus de subir de divisão veio do servidor: não volta pra lá */
-      p_linhas: linhas.filter((l) => !EVENTOS[l.evento]?.doServidor).map((l) => ({
+    const { data: jaTem, error: erroJaTem } = await supabase.from('pontos').select('evento, ref_id, data').in('semana', semanas);
+    /* o bônus de subir de divisão veio do servidor: não volta pra lá */
+    const vao = erroJaTem ? [] : faltam(
+      linhas.filter((l) => !EVENTOS[l.evento]?.doServidor).map((l) => ({ ...l, ref: refDoPonto(l) })),
+      jaTem.map((p) => ({ ...p, ref: p.ref_id })),
+    );
+    const { error } = erroJaTem || !vao.length ? { error: erroJaTem } : await supabase.rpc('subir_pontos', {
+      p_linhas: await Promise.all(vao.map(async (l) => ({
         evento: l.evento,
-        refId: l.refId || `local:${l.uid || l.id}`,
+        refId: await refPermanente(l.ref),
         detalhe: l.detalhe,
         data: l.data,
-      })),
+      }))),
     });
     /* falhar aqui não pode impedir a ofensiva de subir logo
        abaixo: são duas coisas independentes, e antes um throw
@@ -321,33 +361,18 @@ export async function restaurarPontos() {
   }
   if (!data.length) return 0;
   /* ler e criar na mesma transação: duas chamadas juntas dobravam os pontos */
-  return db.transaction('rw', db.pontos, async () => completarPontos(data));
+  return db.transaction('rw', db.pontos, db.sessions, async () => completarPontos(data));
 }
 
-/* o número do treino é de cada aparelho ("treino:12" aqui pode ser o
-   "treino:5" de lá): esses se conferem por evento e dia, na quantidade */
-const DO_TREINO = /^(treino|competicao|rola):/;
 async function completarPontos(data) {
   const locais = await db.pontos.toArray();
-  const tem = new Set(locais.map((p) => `${p.evento}|${p.refId}`));
-  /* o servidor guarda "local:<uid>" quando o ponto não tinha refId */
-  const temUid = new Set(locais.map((p) => `local:${p.uid || p.id}`));
-  const sobram = new Map();
-  for (const p of locais) {
-    if (!DO_TREINO.test(p.refId)) continue;
-    const k = `${p.evento}|${p.data}`;
-    sobram.set(k, (sobram.get(k) || 0) + 1);
-  }
+  const numeroDe = new Map((await db.sessions.toArray()).map((s) => [s.uid, s.id]));
   let n = 0;
-  for (const p of data) {
-    if (DO_TREINO.test(p.ref_id)) {
-      const k = `${p.evento}|${p.data}`;
-      if (sobram.get(k)) { sobram.set(k, sobram.get(k) - 1); continue; }
-    } else if (tem.has(`${p.evento}|${p.ref_id}`) || temUid.has(p.ref_id)) continue;
+  for (const p of faltam(data.map((x) => ({ ...x, ref: x.ref_id })), locais.map((x) => ({ ...x, ref: refDoPonto(x) })))) {
     await db.pontos.add({
       evento: p.evento,
       xp: p.xp,
-      refId: p.ref_id,
+      refId: refDesteAparelho(p.ref_id, numeroDe),
       detalhe: p.detalhe || '',
       data: p.data,
       semana: p.semana,

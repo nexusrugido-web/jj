@@ -63,17 +63,20 @@ export default function Player({ aula, onClose, onConcluir }) {
      a pessoa pode ver e só então entrega (SQL 49) */
   const [video, setVideo] = useState(null);
   const [trancada, setTrancada] = useState(false);
+  /* o servidor falhou: não é "sem acesso", quem comprou tenta de novo */
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
-    setVideo(null); setTrancada(false);
+    setVideo(null); setTrancada(false); setFalhou(false);
     if (!aula) return;
     if (!chavePaga(aula.id)) { setVideo(aula.id); return; }
     let vivo = true;
-    supabase?.rpc('abrir_aula', { p_chave: aula.id }).then(({ data }) => {
+    supabase?.rpc('abrir_aula', { p_chave: aula.id }).then(({ data, error }) => {
       if (!vivo) return;
-      if (data) setVideo(data); else setTrancada(true);
+      if (error) { console.error('[aula]', error); setFalhou(true); } else if (data) setVideo(data); else setTrancada(true);
     });
     return () => { vivo = false; };
-  }, [aula]);
+  }, [aula, tentativa]);
 
   useEffect(() => {
     if (!aula || !video) return;
@@ -382,6 +385,11 @@ export default function Player({ aula, onClose, onConcluir }) {
           <div className="capa-vazia capa-premium" style={{ position: 'absolute', inset: 0, flexDirection: 'column', gap: 8, padding: 16, textAlign: 'center' }}>
             <Crown size={26} />
             <span className="tiny">Esta aula é do Premium. Entre com a conta que assina pra assistir.</span>
+          </div>
+        ) : falhou ? (
+          <div className="capa-vazia" role="status" style={{ position: 'absolute', inset: 0, flexDirection: 'column', gap: 10, padding: 16, textAlign: 'center' }}>
+            <span className="tiny">Não consegui abrir a aula agora. Confira a internet.</span>
+            <Btn size="sm" variant="primary" onClick={() => setTentativa((n) => n + 1)}>Tentar de novo</Btn>
           </div>
         ) : semApi ? (
           <iframe

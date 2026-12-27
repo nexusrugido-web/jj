@@ -21,7 +21,7 @@ import { baixarArquivo, hoje } from '../lib/utils';
 import { alvoDeHoras, modoDasHoras } from '../lib/metas';
 import { ehStandalone, detectarPlataforma, versaoDoAparelho, buscarVersaoNova } from '../lib/pwa';
 import { supabaseConfigurado, sair, apagarMinhaConta } from '../lib/supabase';
-import { limparCursor, sincronizar } from '../lib/sync';
+import { contarPendentes, limparCursor, sincronizar } from '../lib/sync';
 import { minhasTecnicas } from '../lib/graus';
 import Guia from '../components/Guia';
 import { iaDisponivel } from '../lib/ai';
@@ -57,6 +57,7 @@ export default function Ajustes() {
   const [calculadoraAberta, setCalculadoraAberta] = useState(false);
   useEffect(() => { if (aberto === 'app') versaoDoAparelho().then(setVersaoSw); }, [aberto]);
   const [apagarConta, setApagarConta] = useState(false);
+  const [saindo, setSaindo] = useState(false);
   const toast = useToast();
   const fileRef = useRef(null);
   const [zerar, setZerar] = useState(false);
@@ -401,19 +402,21 @@ export default function Ajustes() {
                     : 'Conferindo a nuvem…'}
             </p>
             <div className="row wrap" style={{ gap: 8 }}>
-              <Btn variant="contorno" icon={LogOut} onClick={async () => {
+              <Btn variant="contorno" icon={LogOut} disabled={saindo} onClick={async () => {
+                setSaindo(true);
                 /* sair limpa a fila de envio: antes, manda o que falta. Se não
                    der (sem internet), não sai, senão o que não subiu se perde */
-                await sincronizar({ forcar: true });
-                const pendentes = await db.outbox.count();
+                if (await contarPendentes()) await sincronizar({ forcar: true });
+                const pendentes = await contarPendentes();
                 if (pendentes) {
+                  setSaindo(false);
                   toast(`Ainda tem ${pendentes} ${pendentes === 1 ? 'registro' : 'registros'} sem ir pra nuvem. Conecte na internet e tente sair de novo.`, 'err');
                   return;
                 }
                 await sair(); await limparCursor();
                 toast('Você saiu, os dados continuam no aparelho');
                 setTimeout(() => location.reload(), 600);
-              }}>Sair</Btn>
+              }}>{saindo ? 'Saindo' : 'Sair'}</Btn>
             </div>
             <div className="divider" style={{ margin: '4px 0' }} />
             <button className="btn ghost xs" style={{ alignSelf: 'flex-start', color: 'var(--blood)' }} onClick={() => { fechar(); setApagarConta(true); }}>
@@ -569,11 +572,18 @@ function ApagarConta({ aberto, onClose, onBaixarCopia }) {
       setApagando(false);
       return;
     }
-    await limparCursor();
-    await wipeAll();
-    await ensureSeed();
-    toast('Conta apagada');
-    setTimeout(() => location.reload(), 900);
+    let limpou = true;
+    try {
+      await limparCursor();
+      await wipeAll();
+      await ensureSeed();
+    } catch (e) {
+      console.error('[apagar conta] aparelho', e);
+      limpou = false;
+    }
+    toast(limpou ? 'Conta apagada'
+      : 'Conta apagada, mas este aparelho não limpou. Em Ajustes, toque em "Apagar os dados deste aparelho".', limpou ? undefined : 'err');
+    setTimeout(() => location.reload(), limpou ? 900 : 6000);
   }
 
   return (
@@ -644,7 +654,10 @@ function Notificacoes({ sessao }) {
     setOcupado(true);
     try {
       if (ligado) {
-        await desligarNotificacao(sessao?.user?.id);
+        if (!await desligarNotificacao(sessao?.user?.id)) {
+          toast('Não consegui desligar agora. Tente de novo com internet.', 'err');
+          return;
+        }
         setLigado(false);
         toast('Notificações desligadas');
         return;

@@ -315,6 +315,7 @@ export default function Liga({ compacto = false }) {
   const toast = useToast();
 
   const [carregando, setCarregando] = useState(true);
+  const [falhou, setFalhou] = useState(false);
   const [linhas, setLinhas] = useState([]);
   const [perfil, setPerfil] = useState(null);
   const [aparencia, setAparencia] = useState(false);
@@ -346,6 +347,10 @@ export default function Liga({ compacto = false }) {
         supabase.rpc('minha_semana_passada').then((x) => x, () => ({ data: null })),
         buscarMinhaDivisao().catch(() => null),
       ]);
+      /* erro não é lista vazia: fica o que já estava na tela. PGRST116 é "sem perfil ainda" */
+      if (r.error) throw r.error;
+      if (p.error && p.error.code !== 'PGRST116') throw p.error;
+      setFalhou(false);
       setLinhas(r.data || []);
       setPerfil(p.data || null);
       const ultima = (Array.isArray(sp?.data) ? sp.data[0] : sp?.data) || null;
@@ -357,6 +362,7 @@ export default function Liga({ compacto = false }) {
       }
     } catch (e) {
       console.error('[liga]', e);
+      setFalhou(true);
     } finally {
       setCarregando(false);
     }
@@ -376,7 +382,8 @@ export default function Liga({ compacto = false }) {
   }, [ativa, sessao]);
 
   async function voltar() {
-    const { data } = await supabase.rpc('entrar_na_liga');
+    const { data, error } = await supabase.rpc('entrar_na_liga');
+    if (error) { console.error('[liga]', error); toast('Não consegui te colocar na liga agora. Tente de novo.', 'err'); return; }
     const r = Array.isArray(data) ? data[0] : data;
     toast(r?.mensagem || 'Você está na liga de novo');
     await buscar();
@@ -447,6 +454,19 @@ export default function Liga({ compacto = false }) {
     />
     </>
   );
+
+  if (falhou && !perfil && !linhas.length) {
+    return (
+      <Card style={{ marginBottom: compacto ? 0 : 14 }}>
+        <Empty
+          icon={Trophy}
+          titulo="Não consegui carregar a liga"
+          texto="Os seus pontos continuam guardados. Confira a internet e tente de novo."
+          acao={<Btn variant="primary" disabled={carregando} onClick={() => buscar({ subir: true })}>Tentar de novo</Btn>}
+        />
+      </Card>
+    );
+  }
 
   /* ---------- fora da liga ---------- */
   if (perfil && !perfil.participa_liga && !linhas.length) {
@@ -720,9 +740,16 @@ function ComoAparece({ aberto, onClose, perfil, nome, userId, onSalvo, onFoto, d
 
   async function tirarFoto() {
     setMandando(true);
-    await removerFoto().catch(() => {});
+    try {
+      await removerFoto();
+    } catch (e) {
+      console.error('[foto]', e);
+      toast('Não consegui tirar a foto agora. Tente de novo.', 'err');
+      return;
+    } finally {
+      setMandando(false);
+    }
     setFoto(null);
-    setMandando(false);
     onFoto?.();
   }
 

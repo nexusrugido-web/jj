@@ -88,8 +88,12 @@ export default function PremiumNoApp() {
       if (eraN < 3 && n >= 3) marcarFunil('terceiro_treino');
     }
     if (n >= PRESENTE_NO_TREINO && acesso?.status === 'sem_assinatura' && !lido('presente:pedido')) {
-      gravar('presente:pedido');
-      ganharPresente().then((r) => { if (r?.ganhou) recarregar.current?.(); }).catch(() => {});
+      /* só marca como pedido quando o servidor respondeu */
+      ganharPresente().then((r) => {
+        if (!r) return;
+        gravar('presente:pedido');
+        if (r.ganhou) recarregar.current?.();
+      }).catch(() => {});
     }
   }, [n, sessao, acesso?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 

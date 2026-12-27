@@ -60,8 +60,10 @@ export async function removerFoto() {
   const { data } = await supabase.auth.getSession();
   const uid = data?.session?.user?.id;
   if (!uid) return;
-  await supabase.storage.from('avatares').remove([`${uid}/foto.jpg`]);
-  await supabase.from('perfil').update({ avatar_url: null, atualizado_em: new Date().toISOString() }).eq('user_id', uid);
+  const { error } = await supabase.storage.from('avatares').remove([`${uid}/foto.jpg`]);
+  if (error) throw error;
+  const { error: e2 } = await supabase.from('perfil').update({ avatar_url: null, atualizado_em: new Date().toISOString() }).eq('user_id', uid);
+  if (e2) throw e2;
 }
 
 export async function subirPerfil(settings) {

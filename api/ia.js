@@ -38,6 +38,7 @@ const ANON = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
 
 const doSupabase = (caminho, token, corpo) => fetch(`${SUPA}${caminho}`, {
   method: corpo ? 'POST' : 'GET',
+  signal: AbortSignal.timeout(10000),
   headers: { apikey: ANON, Authorization: `Bearer ${token || ANON}`, 'Content-Type': 'application/json' },
   ...(corpo ? { body: JSON.stringify(corpo) } : {}),
 });
@@ -127,7 +128,7 @@ async function transcrever(p, key) {
   form.append('response_format', 'verbose_json');
   if (dica) form.append('prompt', dica);
 
-  const r = await fetch(WHISPER, { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form });
+  const r = await fetch(WHISPER, { signal: AbortSignal.timeout(60000), method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form });
   if (!r.ok) {
     const t = await r.text();
     return { status: r.status === 429 ? 429 : 502, corpo: { erro: 'A transcrição falhou.', detalhe: t.slice(0, 400) } };
@@ -390,7 +391,11 @@ export default async function handler(req, res) {
   const build = PROMPTS[acao];
   if (!build && acao !== 'transcrever') return res.status(400).json({ erro: `Ação desconhecida: ${acao}` });
 
-  const barrado = await barrar(acao, req);
+  /* o Supabase não respondeu: ninguém passa, e a pessoa recebe um aviso */
+  const barrado = await barrar(acao, req).catch((e) => {
+    console.error('[ia] conta', e);
+    return { status: 503, erro: 'Não consegui conferir a sua conta agora. Tente de novo.' };
+  });
   if (barrado) return res.status(barrado.status).json({ erro: barrado.erro });
 
   if (acao === 'transcrever') {
@@ -408,6 +413,7 @@ export default async function handler(req, res) {
 
   try {
     const r = await fetch(GROQ, {
+      signal: AbortSignal.timeout(60000),
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
       body: JSON.stringify({

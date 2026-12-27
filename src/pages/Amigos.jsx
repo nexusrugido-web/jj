@@ -33,6 +33,7 @@ export default function AmigosPagina() {
   const { sessao, ligada, irPara, abrirLogin } = useApp();
   const toast = useToast();
   const [dados, setDados] = useState(null);
+  const [falhou, setFalhou] = useState(false);
   const [indo, setIndo] = useState(null);
   const [convite, setConvite] = useState(null);
   const [saindo, setSaindo] = useState(false);
@@ -42,13 +43,11 @@ export default function AmigosPagina() {
 
   const buscar = useCallback(async () => {
     if (!sessao) return;
-    const [amigos, convites, par, sala] = await Promise.all([
-      meusAmigos().catch(() => []),
-      meusConvitesDeSala().catch(() => []),
-      meuPar().catch(() => null),
-      minhaSala().catch(() => []),
-    ]);
-    setDados({ amigos, convites, par, sala });
+    /* o que falhou fica como estava na tela, e a pessoa é avisada */
+    const r = await Promise.allSettled([meusAmigos(), meusConvitesDeSala(), meuPar(), minhaSala()]);
+    setFalhou(r.some((x) => x.status === 'rejected'));
+    setDados((antes) => Object.fromEntries(['amigos', 'convites', 'par', 'sala'].map((k, i) => [k,
+      r[i].status === 'fulfilled' ? r[i].value : antes?.[k] ?? (k === 'par' ? null : [])])));
   }, [sessao]);
 
   useEffect(() => { if (ativa) buscar(); }, [ativa, buscar]);
@@ -125,6 +124,13 @@ export default function AmigosPagina() {
           <h1 className="h-page">Amigos</h1>
         </div>
       </div>
+
+      {falhou && (
+        <Card style={{ marginBottom: 14 }}>
+          <p className="tiny muted" role="status">Não consegui carregar tudo agora. Confira a internet.</p>
+          <Btn size="sm" onClick={buscar} style={{ marginTop: 10 }}>Tentar de novo</Btn>
+        </Card>
+      )}
 
       {/* ---- o que espera resposta ---- */}
       {esperando > 0 && (

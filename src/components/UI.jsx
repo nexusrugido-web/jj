@@ -17,6 +17,12 @@ export function ToastProvider({ children }) {
     setLista((l) => [...l, { id, texto, tipo }]);
     setTimeout(() => setLista((l) => l.filter((t) => t.id !== id)), 2600);
   }, []);
+  /* aviso de quem está fora das telas (o App, que é quem monta este provedor) */
+  useEffect(() => {
+    const avisar = (e) => push(e.detail, 'err');
+    window.addEventListener('avisar-erro', avisar);
+    return () => window.removeEventListener('avisar-erro', avisar);
+  }, [push]);
   return (
     <ToastCtx.Provider value={push}>
       {children}

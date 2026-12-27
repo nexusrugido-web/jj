@@ -3,6 +3,7 @@
    o app avisa e segue funcionando normalmente. */
 
 import { supabase } from './supabase';
+import { buscar } from './rede';
 
 let disponivel = null;
 
@@ -14,11 +15,11 @@ export async function cabecalhoIA() {
 }
 
 export async function chamarIA(acao, params = {}) {
-  const r = await fetch('/api/ia', {
+  const r = await buscar('/api/ia', {
     method: 'POST',
     headers: await cabecalhoIA(),
     body: JSON.stringify({ acao, ...params }),
-  });
+  }, 90000);
 
   let json = null;
   try { json = await r.json(); } catch { /* html de erro */ }
@@ -34,7 +35,7 @@ export async function chamarIA(acao, params = {}) {
 export async function iaDisponivel() {
   if (disponivel !== null) return disponivel;
   try {
-    const r = await fetch('/api/ia', {
+    const r = await buscar('/api/ia', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ acao: '__ping' }),
@@ -43,7 +44,7 @@ export async function iaDisponivel() {
     // 503 = falta a chave
     disponivel = r.status === 400;
   } catch {
-    disponivel = false;
+    return false; // sem internet agora não é "IA desligada": pergunta de novo depois
   }
   return disponivel;
 }

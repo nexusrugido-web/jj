@@ -15,6 +15,7 @@ Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, config
 
 const nuvem = new Map();
 let pontosNuvem = [];
+const enviados = [];
 let quedaEm = 0; // derruba as leituras de registros da N-ésima em diante
 let leituras = 0;
 const resposta = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
@@ -27,6 +28,7 @@ globalThis.fetch = async (url, op = {}) => {
     const de = Number(p.get('offset') || 0);
     return resposta(pontosNuvem.slice(de, de + Math.min(1000, Number(p.get('limit') || 1000))));
   }
+  if (u.pathname.endsWith('/subir_pontos')) enviados.push(JSON.parse(op.body).p_linhas);
   if (!u.pathname.endsWith('/registros')) return resposta([]);
   if ((op.method || 'GET') !== 'GET') {
     const agora = new Date().toISOString();
@@ -234,6 +236,28 @@ await caso('pontos, celular novo', async () => {
   pontosNuvem = [ponto(12), ponto(13, { data: '2026-10-02' })];
   await restaurarPontos();
   ok('ponto que já desceu com outro número não entra de novo', (await db.pontos.toArray()).map((p) => p.data), ['2026-10-01', '2026-10-02']);
+});
+
+await caso('liga', async () => {
+  const { subirPraLiga } = await import('../src/lib/liga.js');
+  const { semanaDe } = await import('../src/lib/xp.js');
+  const semana = semanaDe();
+  await db.meta.put({ key: 'dono', value: 'u1' });
+  /* celular novo: os dois rolas já pontuaram no antigo, com outro número; o treino de hoje é novo e
+     caiu no número 12, que no antigo era outro treino */
+  await db.sessions.bulkAdd([{ id: 5, uid: 'velho', data: semana, __local: 1 }, { id: 12, uid: 'novo', data: '2099-01-01', __local: 1 }]);
+  await db.pontos.bulkAdd([['rola', 'rola:5:0', semana], ['rola', 'rola:5:1', semana], ['rola', 'rola:12:0', '2099-01-01'], ['quizAcerto', 'quiz:1', semana]]
+    .map(([evento, refId, data]) => ({ evento, refId, data, semana, xp: 5, criadoEm: 1 })));
+  pontosNuvem = [ponto(0, { evento: 'rola', ref_id: 'rola:12:0', data: semana, semana }), ponto(0, { evento: 'rola', ref_id: 'rola:12:1', data: semana, semana })];
+  enviados.length = 0;
+  await subirPraLiga();
+  ok('celular novo: só o que é novo sobe pra liga, com o id permanente', enviados.flat().map((l) => l.refId), ['rola:novo:0', 'quiz:1']);
+  pontosNuvem.push(ponto(0, { evento: 'rola', ref_id: 'rola:novo:0', data: '2099-01-01', semana }), ponto(0, { evento: 'quizAcerto', ref_id: 'quiz:1', data: semana, semana }));
+  await restaurarPontos();
+  ok('e nada volta em dobro', await db.pontos.count(), 4);
+  await db.pontos.clear();
+  await restaurarPontos();
+  ok('ponto recuperado aponta pro treino deste aparelho', (await db.pontos.toArray()).map((p) => p.refId).includes('rola:12:0'), true);
 });
 
 /* ---------- duas chamadas juntas de quem cria registro ---------- */

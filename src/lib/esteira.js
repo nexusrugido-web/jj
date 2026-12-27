@@ -1,3 +1,4 @@
+import { buscar } from './rede';
 import { supabase } from './supabase';
 import { cabecalhoIA } from './ai';
 import { buscarNoYoutube } from './youtube';
@@ -54,11 +55,11 @@ function segundosPraTentar(texto) {
 
 async function perguntarIa(videos) {
   for (let tentativa = 0; tentativa < 5; tentativa++) {
-    const r = await fetch('/api/ia', {
+    const r = await buscar('/api/ia', {
       method: 'POST',
       headers: await cabecalhoIA(),
       body: JSON.stringify({ acao: 'classificar_videos', videos }),
-    });
+    }, 90000);
     const corpo = await r.json().catch(() => ({}));
     if (r.status === 429) {
       if (/per day|\(tpd\)|\(rpd\)/i.test(corpo.detalhe || '')) throw new LimiteDoDia('A IA chegou no limite de hoje');

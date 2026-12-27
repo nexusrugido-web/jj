@@ -1,3 +1,4 @@
+import { buscar } from './rede';
 import { supabase } from './supabase';
 
 /* ============================================================
@@ -49,7 +50,7 @@ export async function buscarNoYoutube(ids) {
       /* o player com altura máxima volta na proporção do vídeo: é assim
          que se sabe se ele é em pé (o short e a aula gravada em pé) */
       + `?part=snippet,contentDetails,status,player&maxHeight=360&id=${lote.join(',')}&key=${encodeURIComponent(k)}`;
-    const resp = await fetch(url);
+    const resp = await buscar(url);
     const corpo = await resp.json();
     if (!resp.ok) throw new Error(corpo?.error?.message || `YouTube respondeu ${resp.status}`);
 

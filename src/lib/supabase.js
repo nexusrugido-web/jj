@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { buscarSupabase } from './rede';
 
 const URL = import.meta.env.VITE_SUPABASE_URL || '';
 const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
@@ -13,6 +14,7 @@ export const supabaseConfigurado = !!(URL && ANON);
 
 export const supabase = supabaseConfigurado
   ? createClient(URL, ANON, {
+      global: { fetch: buscarSupabase },
       auth: {
         persistSession: true,
         autoRefreshToken: true,
@@ -83,7 +85,11 @@ export async function trocarSenha(nova) {
 }
 
 export async function sair() {
-  const { error } = await supabase.auth.signOut();
+  /* 8 s: o botão não fica esperando um servidor mudo */
+  const { error } = await Promise.race([
+    supabase.auth.signOut(),
+    new Promise((r) => setTimeout(() => r({ error: true }), 8000)),
+  ]);
   /* sem internet o Supabase devolve erro e mantém a conta aberta: tira daqui
      do mesmo jeito, e a página recarrega em seguida */
   if (error) await supabase.auth.storage.removeItem(supabase.auth.storageKey);
@@ -112,10 +118,13 @@ export async function apagarMinhaConta() {
   if (!sess) throw new Error('Entre na sua conta pra apagar.');
   const uid = sess.user.id;
 
-  const { data: midias } = await supabase.from('midias').select('caminho').eq('user_id', uid);
-  const caminhos = (midias || []).map((m) => m.caminho).filter(Boolean);
-  if (caminhos.length) await supabase.storage.from('tatame').remove(caminhos);
-  await supabase.storage.from('avatares').remove([`${uid}/foto.jpg`]);
+  /* falhou com os arquivos: para aqui. Seguindo, a conta sumia e o vídeo e a
+     foto ficavam no servidor sem ninguém que pudesse apagar */
+  const certo = async (pedido) => { const r = await pedido; if (r.error) throw r.error; return r.data; };
+  const midias = await certo(supabase.from('midias').select('caminho').eq('user_id', uid));
+  const caminhos = midias.map((m) => m.caminho).filter(Boolean);
+  if (caminhos.length) await certo(supabase.storage.from('tatame').remove(caminhos));
+  await certo(supabase.storage.from('avatares').remove([`${uid}/foto.jpg`]));
 
   const { error } = await supabase.rpc('apagar_minha_conta');
   if (error) throw error;

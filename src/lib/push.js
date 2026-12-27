@@ -138,12 +138,16 @@ export async function desligarNotificacao(uid) {
     const reg = await comPrazo(navigator.serviceWorker.ready, 10000, 'service worker');
     const sub = await reg.pushManager.getSubscription();
     if (sub) {
-      await supabase?.from('push_inscricao').delete().eq('endpoint', sub.endpoint);
+      const r = await supabase?.from('push_inscricao').delete().eq('endpoint', sub.endpoint);
+      if (r?.error) throw r.error;
       await sub.unsubscribe();
     }
     /* o interruptor tambem desce: a pessoa pode ter outro
        aparelho inscrito, e desligar num desliga em todos */
-    if (uid) await supabase?.from('perfil').update({ notificar: false }).eq('user_id', uid);
+    if (uid) {
+      const r = await supabase?.from('perfil').update({ notificar: false }).eq('user_id', uid);
+      if (r?.error) throw r.error;
+    }
     await navigator.clearAppBadge?.().catch(() => {});
     return true;
   } catch (e) {
