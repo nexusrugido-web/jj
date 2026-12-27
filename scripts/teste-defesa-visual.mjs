@@ -50,7 +50,7 @@ try {
     const texto = await page.locator('body').innerText();
     console.log(`${nome}:`, texto.includes('Defesa contra o Banana split') ? 'traz a defesa do Banana split' : 'sem a aula de compressão');
     assert.ok(texto.includes('Defesa contra o Banana split'), 'a defesa de outra compressão aparece');
-    assert.ok(texto.includes('esta ensina a defesa de outra compressão'), 'a tela diz que é de outra compressão');
+    assert.ok(texto.includes('ainda não há aula de defesa de Chave de bíceps (bicep slicer) · esta é de defesa em geral'), 'a tela diz que não é a aula do golpe');
     assert.ok(!texto.includes('Defesa de chave de perna'), 'nunca a aula de chave de perna');
     assert.ok(!texto.includes('Defesa de chave de braço'), 'nunca a aula de chave articular');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `vaza em ${nome}`);
