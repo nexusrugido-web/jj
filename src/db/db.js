@@ -150,6 +150,9 @@ db.version(8).stores({
 /* ---------- hooks: carimba uid/updatedAt e alimenta a fila de sync ---------- */
 let enfileirarRef = null;
 export function registrarSync(fn) { enfileirarRef = fn; }
+/* a mudança é sempre mais nova que a versão em cima da qual foi feita,
+   mesmo num aparelho com o relógio atrasado */
+export const depoisDe = (obj) => Math.max(Date.now(), (obj?.updatedAt || 0) + 1);
 
 for (const nome of TABELAS_SYNC) {
   const tabela = db.table(nome);
@@ -169,7 +172,7 @@ for (const nome of TABELAS_SYNC) {
        registro inteiro leva a marca velha junto, e aí a edição sobe */
     if (mods.__local && mods.__local !== obj.__local) return;
     const uid = obj.uid || crypto.randomUUID();
-    const updatedAt = Date.now();
+    const updatedAt = depoisDe(obj);
     const novo = { ...obj, ...mods, uid, updatedAt };
     /* transação que grava a própria fila (a passada de identidade): a fila
        entra dentro dela, não por fora, senão não seria tudo-ou-nada */
@@ -179,7 +182,7 @@ for (const nome of TABELAS_SYNC) {
 
   tabela.hook('deleting', function (pk, obj) {
     const uid = obj?.uid;
-    if (uid) this.onsuccess = () => enfileirarRef?.(nome, 'delete', { uid, updatedAt: Date.now() });
+    if (uid && !Dexie.currentTransaction?.semFila) this.onsuccess = () => enfileirarRef?.(nome, 'delete', { uid, updatedAt: depoisDe(obj) });
   });
 }
 
@@ -589,7 +592,8 @@ export async function consertarAulasVistas() {
    aparelhos migrando o mesmo campeonato criam o mesmo treino,
    não dois.
    ============================================================ */
-export async function migrarCompeticoes() {
+/* na mesma transação: duas abas abrindo juntas criavam em dobro */
+export const migrarCompeticoes = () => db.transaction('rw', db.competitions, db.sessions, async () => {
   const antigos = await db.competitions.toArray();
   if (!antigos.length) return 0;
 
@@ -631,9 +635,9 @@ export async function migrarCompeticoes() {
     await db.competitions.delete(c.id);
   }
   return n;
-}
+});
 
-export async function migrarGameplans() {
+export const migrarGameplans = () => db.transaction('rw', db.gameplans, db.positions, db.attackPlans, async () => {
   const antigos = await db.gameplans.toArray();
   if (!antigos.length) return 0;
 
@@ -664,7 +668,7 @@ export async function migrarGameplans() {
     n++;
   }
   return n;
-}
+});
 
 /* ---------- limpeza de duplicados ----------
    Conserta bibliotecas que duplicaram (celular semeou um conjunto,
@@ -737,11 +741,16 @@ export async function exportAll() {
 export async function importAll(dump, { substituir = false } = {}) {
   if (!dump || !dump.dados) throw new Error('Arquivo inválido: não encontrei o campo "dados".');
   const tabelas = TABLES.filter((t) => db[t]);
+  /* restaurar é uma edição de agora: com a hora velha do backup, o que foi
+     apagado depois dele voltaria a sumir na sincronização */
+  const { sementeIntacta } = await import('../lib/sync');
+  const agora = Date.now();
+  const deAgora = (t) => (r) => (t === 'meta' || sementeIntacta(t, r) ? r : { ...r, updatedAt: agora });
   await db.transaction('rw', tabelas.map((t) => db[t]), async () => {
     for (const t of tabelas) {
       if (!dump.dados[t]) continue;
       if (substituir) await db[t].clear();
-      await db[t].bulkPut(dump.dados[t]);
+      await db[t].bulkPut(dump.dados[t].map(deAgora(t)));
     }
   });
 }

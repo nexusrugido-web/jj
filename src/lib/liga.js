@@ -305,20 +305,44 @@ export function nomeCurto(nome) {
    ============================================================ */
 export async function restaurarPontos() {
   if (!supabase) return 0;
-  const { data, error } = await supabase
-    .from('pontos')
-    .select('evento, xp, ref_id, detalhe, data, semana, mes, criado_em')
-    .order('criado_em', { ascending: true })
-    .limit(5000);
-  if (error || !data?.length) return 0;
+  /* o servidor entrega no máximo 1000 por vez */
+  const data = [];
+  for (let de = 0; ; de += 1000) {
+    const r = await supabase
+      .from('pontos')
+      .select('evento, xp, ref_id, detalhe, data, semana, mes, criado_em')
+      .order('criado_em', { ascending: true })
+      .order('id', { ascending: true })
+      .range(de, de + 999);
+    if (r.error) return 0;
+    data.push(...r.data);
+    if (r.data.length < 1000) break;
+  }
+  if (!data.length) return 0;
+  /* ler e criar na mesma transação: duas chamadas juntas dobravam os pontos */
+  return db.transaction('rw', db.pontos, async () => completarPontos(data));
+}
 
+/* o número do treino é de cada aparelho ("treino:12" aqui pode ser o
+   "treino:5" de lá): esses se conferem por evento e dia, na quantidade */
+const DO_TREINO = /^(treino|competicao|rola):/;
+async function completarPontos(data) {
   const locais = await db.pontos.toArray();
   const tem = new Set(locais.map((p) => `${p.evento}|${p.refId}`));
   /* o servidor guarda "local:<uid>" quando o ponto não tinha refId */
   const temUid = new Set(locais.map((p) => `local:${p.uid || p.id}`));
+  const sobram = new Map();
+  for (const p of locais) {
+    if (!DO_TREINO.test(p.refId)) continue;
+    const k = `${p.evento}|${p.data}`;
+    sobram.set(k, (sobram.get(k) || 0) + 1);
+  }
   let n = 0;
   for (const p of data) {
-    if (tem.has(`${p.evento}|${p.ref_id}`) || temUid.has(p.ref_id)) continue;
+    if (DO_TREINO.test(p.ref_id)) {
+      const k = `${p.evento}|${p.data}`;
+      if (sobram.get(k)) { sobram.set(k, sobram.get(k) - 1); continue; }
+    } else if (tem.has(`${p.evento}|${p.ref_id}`) || temUid.has(p.ref_id)) continue;
     await db.pontos.add({
       evento: p.evento,
       xp: p.xp,

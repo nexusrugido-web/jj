@@ -164,6 +164,16 @@ export async function darXp(evento, { refId = null, data = hoje(), detalhe = '' 
     }
   }
 
+  /* conferir e gravar na mesma transação: dois toques juntos davam o ponto em dobro */
+  const linha = await db.transaction('rw', db.pontos, async () => gravarPonto(evento, e, refId, data, detalhe));
+  if (!linha) return null;
+  /* o ponto vai pra liga sozinho, e o primeiro da semana já coloca
+     a pessoa na corrida */
+  import('./liga').then((m) => m.agendarSubida()).catch(() => {});
+  return linha;
+}
+
+async function gravarPonto(evento, e, refId, data, detalhe) {
   /* não repete o mesmo evento pro mesmo item */
   if (refId) {
     const ja = await db.pontos.where('refId').equals(String(refId)).toArray();
@@ -197,9 +207,6 @@ export async function darXp(evento, { refId = null, data = hoje(), detalhe = '' 
     criadoEm: Date.now(),
   };
   const id = await db.pontos.add(linha);
-  /* o ponto vai pra liga sozinho, e o primeiro da semana já coloca
-     a pessoa na corrida */
-  import('./liga').then((m) => m.agendarSubida()).catch(() => {});
   return { ...linha, id };
 }
 

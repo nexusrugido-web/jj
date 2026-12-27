@@ -159,8 +159,13 @@ export function definirMarcos({ matHoras, rolas, sessoes, dominadas, primeiraFin
 }
 
 /* registra os novos e devolve só os que acabaram de acontecer */
-export async function sincronizarMarcos(dados) {
+export function sincronizarMarcos(dados) {
   const alvo = definirMarcos(dados);
+  /* ler e criar na mesma transação: duas chamadas juntas dobravam a conquista */
+  return db.transaction('rw', db.milestones, async () => gravarMarcos(alvo));
+}
+
+async function gravarMarcos(alvo) {
   const existentes = await db.milestones.toArray();
   const jaTem = new Map(existentes.map((m) => [m.chave, m]));
   const novos = [];

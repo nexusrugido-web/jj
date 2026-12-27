@@ -121,7 +121,7 @@ export function novaPropria(c) {
 }
 
 /* grava a própria. Devolve { tecnica } ou { erro } com o texto pra tela. */
-export async function criarTecnicaPropria(campos) {
+export const criarTecnicaPropria = (campos) => db.transaction('rw', db.techniques, async () => {
   const tecnicas = await db.techniques.toArray();
   if (!String(campos.nome || '').trim()) return { erro: 'Coloca o nome' };
   const criadas = contarProprias(tecnicas);
@@ -131,7 +131,7 @@ export async function criarTecnicaPropria(campos) {
   if (repetido) return { erro: repetido };
   const id = await db.techniques.add(nova);
   return { tecnica: await db.techniques.get(id) };
-}
+});
 
 /* ---------- editar, arquivar e versão ----------
    Só a própria muda (o catálogo nunca é alterado). Renomear troca o

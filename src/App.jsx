@@ -1,14 +1,14 @@
 import React, { useEffect, useState, useCallback, useRef, Suspense, startTransition } from 'react';
 import { AppCtx } from './contexto';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, ensureSeed, getMeta, setMeta, DEFAULT_SETTINGS, registrarSync, limparDuplicados, limparTreinosRepetidos, migrarGameplans, migrarCompeticoes, renomearAntigos, consertarAulasVistas, consertarContextoDoDrill, migrarRolasDosPlanos } from './db/db';
+import { db, ensureSeed, getMeta, setMeta, DEFAULT_SETTINGS, registrarSync, limparDuplicados, limparTreinosRepetidos, migrarGameplans, migrarCompeticoes, renomearAntigos, consertarAulasVistas, consertarContextoDoDrill, migrarRolasDosPlanos, depoisDe } from './db/db';
 import { ToastProvider } from './components/UI';
 import Layout from './components/Layout';
 import InstallPrompt from './components/InstallPrompt';
 import Tour from './components/Tour';
 import { marcarEngajamento , vigiarAtualizacao, versaoDoAparelho } from './lib/pwa';
 import { supabase, supabaseConfigurado, sessaoAtual, voltaDoGoogle } from './lib/supabase';
-import { enfileirar, iniciarSync, onSync, garantirNuvem, enfileirarAjustes } from './lib/sync';
+import { enfileirar, iniciarSync, onSync, garantirNuvem, juntarCopias, enfileirarAjustes } from './lib/sync';
 import { resumo as calcResumo } from './lib/stats';
 import { minhasTecnicas, resumoGraus } from './lib/graus';
 import { sincronizarAcesso, acessoLocal, guardarCodigoDaUrl } from './lib/plano';
@@ -239,6 +239,8 @@ export default function App() {
       /* a cópia local do acervo entra antes da primeira tela, senão
          o Estudo abre com o acervo velho e troca na cara da pessoa */
       await passo('acervo', acervoLocal);
+      /* antes das outras limpezas: elas não sabem que a cópia é o mesmo registro */
+      await passo('juntar cópias', juntarCopias);
       await passo('limpar duplicados', limparDuplicados);
       await passo('treinos repetidos', limparTreinosRepetidos);
       await passo('migrar planos', migrarGameplans);
@@ -276,8 +278,8 @@ export default function App() {
         if (sess) {
           iniciarSync();
           /* em segundo plano: a nuvem não segura a abertura do app */
-          garantirNuvem().catch(() => {});
-          restaurarPontos().catch(() => {});
+          /* os pontos depois dela: antes, o que ainda ia descer entrava em dobro */
+          garantirNuvem().catch(() => {}).then(() => restaurarPontos()).catch(() => {});
         }
       }
 
@@ -414,7 +416,7 @@ export default function App() {
       catch { atual = DEFAULT_SETTINGS; }
     }
 
-    const novo = { ...DEFAULT_SETTINGS, ...atual, ...patch, updatedAt: Date.now() };
+    const novo = { ...DEFAULT_SETTINGS, ...atual, ...patch, updatedAt: depoisDe(atual) };
     settingsRef.current = novo;
     setSettings(novo);
     try { await setMeta('settings', novo); } catch (e) { console.error('[settings]', e); }

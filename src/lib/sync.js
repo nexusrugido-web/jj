@@ -10,7 +10,7 @@ import { repararRelacoes } from './reparo';
    - O IndexedDB continua sendo a fonte de verdade LOCAL.
    - Toda gravação entra numa fila (outbox).
    - Quando tem internet + login, a fila sobe e o que mudou desce.
-   - Conflito: vence quem tem updated_at maior (last-write-wins).
+   - Conflito: vence a edição mais nova (last-write-wins).
    O app funciona 100% sem nada disso configurado.
    ============================================================ */
 
@@ -28,7 +28,7 @@ function emitir(patch) {
 }
 
 export async function contarPendentes() {
-  const n = await db.outbox.count();
+  const n = (await db.outbox.count()) + foraDaFila.length;
   emitir({ pendentes: n });
   return n;
 }
@@ -45,6 +45,23 @@ export const itemDaFila = (tabela, op, registro) => ({
   tentativas: 0,
 });
 
+/* o que não coube na fila (disco cheio, banco ocupado) espera aqui, conta
+   como pendente e tenta entrar de novo a cada ciclo.
+   shortcut: fica na memória; se o app fechar antes, a próxima abertura
+   reenvia as tabelas inteiras, mas um apagar feito nessa hora se perde. */
+const foraDaFila = [];
+async function porNaFila(item) {
+  try {
+    await Dexie.ignoreTransaction(() => db.outbox.add(item));
+    return true;
+  } catch (e) {
+    console.error('[sync] não entrou na fila', e);
+    foraDaFila.push(item);
+    await Dexie.ignoreTransaction(() => db.meta.delete('nuvem_tabelas')).catch(() => {});
+    return false;
+  }
+}
+
 export async function enfileirar(tabela, op, registro) {
   if (!supabaseConfigurado) return;          // nuvem desligada: nada de fila
   if (!TABELAS_SYNC.includes(tabela)) return;
@@ -53,12 +70,8 @@ export async function enfileirar(tabela, op, registro) {
   // Gravar no outbox ali de dentro estoura NotFoundError, porque essa
   // tabela não está no escopo. ignoreTransaction faz a gravação sair
   // da transação atual e rodar por fora.
-  try {
-    await Dexie.ignoreTransaction(() => db.outbox.add(itemDaFila(tabela, op, registro)));
-  } catch (e) {
-    // fila é best-effort: nunca pode derrubar a gravação principal
-    return;
-  }
+  // Falhar aqui nunca derruba a gravação principal.
+  await porNaFila(itemDaFila(tabela, op, registro));
   // a contagem também roda por fora: ainda dentro do hook, ela caía na
   // transação que já tinha terminado (TransactionInactiveError solto no
   // console a cada gravação)
@@ -87,14 +100,10 @@ export async function enfileirarAjustes(settings) {
      celular novo, ele subiria configurações em branco por cima das
      boas que estão na nuvem, antes de baixá-las */
   if (!supabaseConfigurado || !settings?.onboardingFeito) return;
-  try {
-    await db.outbox.add({
-      tabela: TABELA_AJUSTES, op: 'upsert', uid: TABELA_AJUSTES,
-      dados: settings, updatedAt: settings.updatedAt || Date.now(), criadoEm: Date.now(), tentativas: 0,
-    });
-  } catch {
-    return;
-  }
+  await porNaFila({
+    tabela: TABELA_AJUSTES, op: 'upsert', uid: TABELA_AJUSTES,
+    dados: settings, updatedAt: settings.updatedAt || Date.now(), criadoEm: Date.now(), tentativas: 0,
+  });
   contarPendentes().catch(() => {});
   agendar();
 }
@@ -152,6 +161,7 @@ async function umCiclo() {
 
   emitir({ rodando: true, erro: null, ligado: true });
   try {
+    for (const item of foraDaFila.splice(0)) await porNaFila(item);
     /* sobe em lotes até a fila esvaziar: antes subia 400 e esperava o
        próximo ciclo, e a fila de quem reenviava tudo ficava horas em "pendentes" */
     for (let lote = 0; lote < 50; lote++) {
@@ -215,7 +225,18 @@ export function erroGeral(error, status) {
 const ESPERA_MAX = 6 * 60 * 60 * 1000;
 export const esperaDaTentativa = (n) => Math.min(60 * 1000 * 2 ** Math.max(0, n - 1), ESPERA_MAX);
 
-const enviarAoSupabase = (linhas) => supabase.from('registros').upsert(linhas, { onConflict: 'id' });
+/* vence a edição mais nova, não a última a chegar: a linha que a nuvem tem
+   mais nova não sobe, e a descida traz a dela. A hora da edição vai nos
+   dados; a da linha é a da subida, e serve de teto (relógio adiantado).
+   shortcut: duas subidas no mesmo segundo ainda se cruzam entre a consulta
+   e a gravação; fechar isso pede um gatilho no banco. */
+async function enviarAoSupabase(linhas) {
+  const r = await supabase.from('registros').select('id, updated_at, editado:dados->updatedAt').in('id', linhas.map((l) => l.id));
+  if (r.error) return r;
+  const naNuvem = new Map(r.data.map((l) => [l.id, Math.min(Number(l.editado) || Infinity, Date.parse(l.updated_at))]));
+  const vao = linhas.filter((l) => !(naNuvem.get(l.id) > Date.parse(l.updated_at)));
+  return vao.length ? supabase.from('registros').upsert(vao, { onConflict: 'id' }) : r;
+}
 
 export async function subirFila(userId, enviar = enviarAoSupabase, agora = Date.now()) {
   const itens = await db.outbox.orderBy('criadoEm').filter((i) => !(i.proximaEm > agora)).limit(400).toArray();
@@ -227,6 +248,8 @@ export async function subirFila(userId, enviar = enviarAoSupabase, agora = Date.
   const intactas = [];
   for (const i of itens) {
     if (i.op === 'upsert' && sementeIntacta(i.tabela, i.dados)) { intactas.push(i.id); continue; }
+    /* apagou uma cópia e o registro continua no aparelho: a nuvem não apaga */
+    if (i.op === 'delete' && await db[i.tabela]?.where('uid').equals(i.uid).count()) { intactas.push(i.id); continue; }
     ultima.set(i.uid, i);
   }
   if (intactas.length) await db.outbox.bulkDelete(intactas);
@@ -444,7 +467,7 @@ export function paraRegistros(itens, userId) {
       id: idDe(i),
       user_id: userId,
       tabela: i.tabela,
-      dados: { uid: i.uid },
+      dados: { uid: i.uid, updatedAt: i.updatedAt },
       updated_at: new Date(i.updatedAt || Date.now()).toISOString(),
       deleted_at: new Date().toISOString(),
     }));
@@ -452,36 +475,58 @@ export function paraRegistros(itens, userId) {
 }
 
 /* ---------- BAIXAR (nuvem -> local) ---------- */
+/* Duas passadas. A linha nova guarda em updated_at a hora do aparelho, e o
+   que foi feito sem internet entrava com hora mais velha que o cursor dos
+   outros: nunca descia. created_at é a hora do servidor e pega essas. */
+const CURSORES = ['updated_at', 'created_at'];
 async function baixar(userId) {
-  const cursorRow = await db.meta.get('sync_cursor');
-  const cursor = cursorRow?.value || '1970-01-01T00:00:00.000Z';
-
-  let maior = cursor;
-  let pagina = 0;
-  while (pagina < 20) {
-    const { data, error } = await supabase
-      .from('registros')
-      .select('*')
-      .eq('user_id', userId)
-      .gt('updated_at', maior)
-      .order('updated_at', { ascending: true })
-      .limit(500);
-    if (error) throw error;
-    if (!data || !data.length) break;
-
-    await aplicarLocal(data);
-    maior = data[data.length - 1].updated_at;
-    if (data.length < 500) break;
-    pagina++;
-  }
-
-  if (maior !== cursor) await db.meta.put({ key: 'sync_cursor', value: maior });
+  for (const coluna of CURSORES) await baixarPor(coluna, userId);
 }
 
+async function baixarPor(coluna, userId) {
+  const key = `sync_cursor_${coluna}`;
+  const cursor = (await db.meta.get(key))?.value || '1970-01-01T00:00:00.000Z';
+  let ultima = null;
+  for (;;) {
+    const busca = supabase.from('registros').select('*').eq('user_id', userId);
+    /* a página seguinte continua do último id: um lote inteiro sobe com a
+       mesma hora, e cortar só pela hora pulava o resto dele */
+    const { data, error } = await (ultima
+      ? busca.or(`${coluna}.gt."${ultima[coluna]}",and(${coluna}.eq."${ultima[coluna]}",id.gt.${ultima.id})`)
+      : busca.gt(coluna, cursor))
+      .order(coluna, { ascending: true })
+      .order('id', { ascending: true })
+      .limit(500);
+    if (error) throw error;
+    if (!data?.length) break;
+    await aplicarLocal(data);
+    ultima = data[data.length - 1];
+    if (data.length < 500) break;
+  }
+  if (!ultima) return;
+  /* hora no futuro (aparelho com relógio adiantado) esconderia tudo que vem depois */
+  const agora = new Date();
+  await db.meta.put({ key, value: Date.parse(ultima[coluna]) > agora ? agora.toISOString() : ultima[coluna] });
+}
+
+/* Tudo numa transação: duas abas procuravam o mesmo registro, nenhuma
+   achava e as duas criavam. semFila: apagar porque a nuvem mandou não volta pra ela. */
+const TABELAS_DA_DESCIDA = [...TABELAS_SYNC, 'meta'];
 export async function aplicarLocal(linhas) {
+  const ajustes = await db.transaction('rw', TABELAS_DA_DESCIDA, async (tx) => { // async: sem isso o Dexie fecha a transação no meio
+    tx.semFila = true;
+    return aplicarLinhas(linhas);
+  });
+  if (ajustes && typeof window !== 'undefined' && window.dispatchEvent) {
+    window.dispatchEvent(new CustomEvent('ajustes-da-nuvem', { detail: ajustes }));
+  }
+}
+
+async function aplicarLinhas(linhas) {
+  let ajustes = null;
   for (const linha of linhas) {
     const tabela = linha.tabela;
-    if (tabela === TABELA_AJUSTES) { await aplicarAjustes(linha); continue; }
+    if (tabela === TABELA_AJUSTES) { ajustes = (await aplicarAjustes(linha)) || ajustes; continue; }
     if (!TABELAS_SYNC.includes(tabela) || !db[tabela]) continue;
 
     /* o uid do registro: o que veio nos dados (a linha da biblioteca tem
@@ -490,7 +535,7 @@ export async function aplicarLocal(linhas) {
     const existente = await db[tabela].where('uid').equals(uid).first();
 
     if (linha.deleted_at) {
-      if (existente) await db[tabela].delete(existente.id);
+      await db[tabela].where('uid').equals(uid).delete();
       continue;
     }
 
@@ -514,26 +559,77 @@ export async function aplicarLocal(linhas) {
   }
   /* o rola que chegou antes do treino liga agora */
   await resolverPendentes();
+  return ajustes;
+}
+
+/* ============================================================
+   CÓPIAS DO MESMO REGISTRO
+
+   Duas sincronizações juntas criavam o mesmo registro mais de uma vez,
+   com o mesmo uid. Aqui elas viram uma só: fica o número mais antigo, com
+   o conteúdo da edição mais nova, e o que apontava pras outras passa a
+   apontar pra ela. Só no aparelho: na nuvem sempre foi uma linha.
+   Roda na abertura, antes da limpeza de treinos repetidos.
+   ============================================================ */
+export async function juntarCopias() {
+  return db.transaction('rw', TABELAS_DA_DESCIDA, async (tx) => {
+    tx.semFila = true;
+    const trocas = {};
+    let n = 0;
+    for (const tabela of TABELAS_SYNC) {
+      const uids = await db[tabela].orderBy('uid').keys();
+      for (const uid of new Set(uids.filter((u, i) => u === uids[i - 1]))) {
+        const [fica, ...saem] = await db[tabela].where('uid').equals(uid).sortBy('id');
+        const { id: _id, ...nova } = [fica, ...saem].reduce((a, b) => ((b.updatedAt || 0) > (a.updatedAt || 0) ? b : a));
+        await db[tabela].bulkDelete(saem.map((r) => r.id));
+        await db[tabela].update(fica.id, { ...nova, __local: Math.random() });
+        for (const r of saem) (trocas[tabela] ||= new Map()).set(r.id, fica.id);
+        n += saem.length;
+      }
+    }
+    if (!n) return 0;
+    const religar = (tabela, r) => {
+      const patch = {};
+      const copia = { ...r };
+      for (const [chave, alvo, numero] of camposDeRef(tabela, r)) {
+        const novo = trocas[alvo]?.get(numero);
+        if (!novo) continue;
+        gravarCampo(tabela, copia, chave, novo);
+        const topo = chave.split('.')[0];
+        patch[topo] = copia[topo];
+      }
+      return Object.keys(patch).length ? patch : null;
+    };
+    for (const tabela of Object.keys(REFS)) {
+      if (tabela === TABELA_AJUSTES) continue;
+      for (const r of await db[tabela].toArray()) {
+        const patch = religar(tabela, r);
+        if (patch) await db[tabela].update(r.id, { ...patch, __local: Math.random() });
+      }
+    }
+    const s = (await db.meta.get('settings'))?.value;
+    const patch = s && religar(TABELA_AJUSTES, s);
+    if (patch) await db.meta.put({ key: 'settings', value: { ...s, ...patch } });
+    return n;
+  });
 }
 
 /* as configurações que vieram da nuvem: valem se forem mais novas que as
    do aparelho, e a tela é avisada pra recarregar (num celular novo, isso
    tira a pessoa do primeiro acesso) */
 async function aplicarAjustes(linha) {
-  if (linha.deleted_at) return;
+  if (linha.deleted_at) return null;
   const local = (await db.meta.get('settings'))?.value || {};
   const remotoEm = new Date(linha.updated_at).getTime();
   /* aparelho virgem (ainda no primeiro acesso) aceita a nuvem mesmo com
      hora mais nova: ele só aceitou os termos, não configurou nada */
   const virgem = !local.onboardingFeito && linha.dados?.onboardingFeito;
-  if (!virgem && (local.updatedAt || 0) >= remotoEm) return;
+  if (!virgem && (local.updatedAt || 0) >= remotoEm) return null;
   const { dados, pendentes } = await traduzirReferencias(TABELA_AJUSTES, linha.dados);
   const novo = { ...local, ...dados, aceite: local.aceite || linha.dados?.aceite, updatedAt: Math.max(remotoEm, local.updatedAt || 0) };
   await db.meta.put({ key: 'settings', value: novo });
   await guardarPendentes(TABELA_AJUSTES, TABELA_AJUSTES, pendentes);
-  if (typeof window !== 'undefined' && window.dispatchEvent) {
-    window.dispatchEvent(new CustomEvent('ajustes-da-nuvem', { detail: novo }));
-  }
+  return novo;
 }
 
 function limpar(obj) {
@@ -582,7 +678,7 @@ export async function garantirNuvem() {
   const faltam = TABELAS_SYNC.filter((t) => !feitas.has(t));
   if (!faltam.length) return sincronizar({ forcar: true });
   await migrarParaNuvem(faltam);
-  await db.meta.put({ key: 'nuvem_tabelas', value: TABELAS_SYNC });
+  if (!foraDaFila.length) await db.meta.put({ key: 'nuvem_tabelas', value: TABELAS_SYNC });
 }
 
 /* ---------- S4: reparo das relações, uma vez por aparelho ----------
@@ -614,8 +710,9 @@ export async function repararUmaVez({ comFila = supabaseConfigurado } = {}) {
 
 /* ---------- limpar vínculo local (logout) ---------- */
 export async function limparCursor() {
-  await db.meta.delete('sync_cursor');
+  await db.meta.bulkDelete(CURSORES.map((c) => `sync_cursor_${c}`));
   await db.outbox.clear();
+  foraDaFila.length = 0;
   emitir({ ligado: false, pendentes: 0, ultimo: null });
 }
 

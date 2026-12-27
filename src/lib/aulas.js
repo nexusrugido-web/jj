@@ -271,16 +271,33 @@ export async function registrarAulaVista(aula, segundos = 0) {
   const { medir } = await import('./medir');
   medir('concluiu', { origem: aula.origem || null, videoId: aula.id, segundos: seg });
 
-  const ja = await db.aulasVistas.where('videoId').equals(aula.id).first();
+  /* procurar e gravar na mesma transação: dois toques juntos criavam a aula em dobro */
+  const ja = await db.transaction('rw', db.aulasVistas, async () => {
+    const vista = await db.aulasVistas.where('videoId').equals(aula.id).first();
+    if (vista) {
+      const antes = Number(vista.segundosVistos);
+      await db.aulasVistas.update(vista.id, {
+        vezes: (vista.vezes || 1) + 1,
+        ultima: hoje,
+        segundosVistos: Math.max(Number.isFinite(antes) ? antes : 0, seg),
+      });
+    } else {
+      await db.aulasVistas.add({
+        videoId: aula.id,
+        titulo: aula.t,
+        duracao: aula.d,
+        tipo: aula.k,
+        segundosVistos: seg,
+        vezes: 1,
+        data: hoje,
+        ultima: hoje,
+        criadoEm: Date.now(),
+      });
+    }
+    return vista;
+  });
 
   if (ja) {
-    const antes = Number(ja.segundosVistos);
-    await db.aulasVistas.update(ja.id, {
-      vezes: (ja.vezes || 1) + 1,
-      ultima: hoje,
-      segundosVistos: Math.max(Number.isFinite(antes) ? antes : 0, seg),
-    });
-
     /* Rever vale o mesmo que ver pela primeira vez: quem volta num
        assunto quer dominar ele, e assiste até o fim do mesmo jeito.
        O ranking não vira competição de play porque rever divide o
@@ -294,18 +311,6 @@ export async function registrarAulaVista(aula, segundos = 0) {
     });
     return { xp: p?.xp || 0, revisao: true };
   }
-
-  await db.aulasVistas.add({
-    videoId: aula.id,
-    titulo: aula.t,
-    duracao: aula.d,
-    tipo: aula.k,
-    segundosVistos: seg,
-    vezes: 1,
-    data: hoje,
-    ultima: hoje,
-    criadoEm: Date.now(),
-  });
 
   const p = await darXp(aula.k === 'aula' ? 'aula' : 'short', {
     refId: `aula:${aula.id}:${hoje.slice(0, 4)}`,
