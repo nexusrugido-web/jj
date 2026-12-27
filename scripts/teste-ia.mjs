@@ -1,3 +1,5 @@
+import { register } from 'node:module';
+register('./como-vite.mjs', import.meta.url);
 /* ============================================================
    QUEM PODE USAR A IA
 
@@ -12,6 +14,7 @@ process.env.VITE_SUPABASE_ANON_KEY = 'anon';
 
 let cobranca = false;
 let enviado = null; /* o que foi pro Whisper */
+let pedido = ''; /* o que foi pra IA de texto */
 globalThis.fetch = async (url, opts = {}) => {
   const token = String(opts.headers?.Authorization || '').replace('Bearer ', '');
   const json = (corpo, ok = true) => ({ ok, status: ok ? 200 : 401, json: async () => corpo, text: async () => JSON.stringify(corpo) });
@@ -23,6 +26,7 @@ globalThis.fetch = async (url, opts = {}) => {
     enviado = opts.body;
     return json({ text: 'x', segments: [{ text: ' Rolei com o Maurício.' }, { text: ' Legendas pela comunidade Amara.org' }] });
   }
+  if (url.includes('groq.com')) pedido = JSON.parse(opts.body).messages.map((m) => m.content).join('');
   if (url.includes('groq.com')) return json({ choices: [{ message: { content: '{"ok":1}' } }] });
   throw new Error(`fetch inesperado: ${url}`);
 };
@@ -81,12 +85,17 @@ Date.now = relogio;
 cobranca = false;
 const livro = 'x'.repeat(200_000);
 ok('um livro no resumo não vai pra Groq', await chamar('analisar', 'livro', { resumo: { livro } }), 413);
-ok('um livro escondido na lista de técnicas também não', await chamar('ler_treino', 'livro', { tecnicas: [livro] }), 413);
+ok('um livro escondido na lista de técnicas também não', await chamar('ler_treino', 'livro', { tecnicas: [livro] }) === 200 && pedido.length < 7000, true);
 ok('nome gigante é cortado e segue', await chamar('autopreencher', 'livro', { nome: livro }), 200);
 ok('diário cheio de verdade passa', await chamar('ler_treino', 'livro', {
   texto: 'x'.repeat(6000), tecnicas: Array(900).fill('Raspagem da meia-guarda profunda'), parceiros: Array(300).fill('Joao da Silva Pereira'),
   finalizacoes: Array(300).fill('Estrangulamento com a lapela'), posicoes: Array(60).fill('meia-guarda: Meia-guarda profunda'),
 }), 200);
+
+const { SEED } = await import('../src/db/seed.js');
+await chamar('ler_treino', 'livro', { texto: 'Rolei com o Ismael, passei no toureando e bati de armlock da montada.', tecnicas: SEED.techniques.map((t) => t.pt), parceiros: ['Ismael', 'Lucas'] });
+ok('com a biblioteca inteira, vai pra IA só o que tem a ver com a fala',
+  [pedido.length < 7500, pedido.includes('Passagem toureando'), pedido.includes('Lucas'), pedido.includes('Berimbolo')].join(), 'true,true,false,false');
 
 /* registrar falando é do Premium, a transcrição e a leitura */
 cobranca = true;

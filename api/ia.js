@@ -13,7 +13,7 @@
 */
 
 import { POSICOES, HABILIDADES, FORMATOS, NIVEIS, SITUACOES } from '../src/lib/vocab.js';
-import { textoDaTranscricao } from '../src/lib/voz.js';
+import { textoDaTranscricao, tecnicasDaFala, nomesDaFala, semBati, conferirTreino } from '../src/lib/voz.js';
 
 const GROQ = 'https://api.groq.com/openai/v1/chat/completions';
 
@@ -137,131 +137,84 @@ async function transcrever(p, key) {
   return { status: 200, corpo: { ok: true, texto: textoDaTranscricao(data?.segments, data?.text, dica) } };
 }
 
+/* o formato que a Groq garante (modo estrito: todo campo é obrigatório).
+   "quem fez" separado do "o quê": com ptsMeus e ptsDele a IA trocava os
+   lados. conferirTreino (src/lib/voz.js) monta os campos que o app usa. */
+const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+const varios = (items) => ({ type: 'array', items });
+const [TXT, NUM] = [{ type: 'string' }, { type: 'integer' }];
+const um = (...ids) => ({ type: 'string', enum: ids });
+const FORMATO_TREINO = {
+  type: 'json_schema',
+  json_schema: {
+    name: 'treino',
+    strict: true,
+    schema: obj({
+      tipo: um('gi', 'nogi', 'drill', 'openmat', 'privada', 'competicao'),
+      duracao: NUM, academia: TXT, professor: TXT, evento: TXT,
+      colocacao: um('', 'ouro', 'prata', 'bronze', 'participou'),
+      posicoes: varios(TXT),
+      tecnicas: varios(obj({ nome: TXT, reps: NUM })),
+      rolas: varios(obj({
+        parceiro: TXT,
+        duracao: NUM,
+        eventos: varios(obj({
+          quem: um('eu', 'outro'),
+          acao: um('queda', 'raspagem', 'passagem', 'joelho', 'montada', 'costas', 'vantagem', 'finalizacao'),
+          vezes: NUM,
+          tecnica: TXT,
+        })),
+      })),
+      nota: TXT,
+    }),
+  },
+};
+
 const PROMPTS = {
-  ler_treino: (p) => ({
+  /* cada palavra aqui conta: o app inteiro divide 8.000 tokens por minuto */
+  ler_treino: (p) => {
+    const texto = String(p.texto || '').slice(0, 6000);
+    const nomes = (l, n) => (l || []).slice(0, n).map((x) => String(x).slice(0, 120));
+    const gente = (l, n) => nomesDaFala(texto, nomes(l, n)).join(', ') || '-';
+    return {
     modelo: MODELO_JSON,
     json: true,
-    system: `Você lê o relato falado de um treino de jiu-jitsu brasileiro e transforma em dados.
+    esforco: 'low',
+    temperatura: 0,
+    /* a nota repete o relato, então a resposta cresce com ele */
+    maxTokens: 1200 + Math.ceil(texto.length / 3),
+    formato: FORMATO_TREINO,
+    system: `Transforme o relato falado de um treino de jiu-jitsu em dados. A transcrição erra grafia e a pessoa se corrige: vale o sentido e a última versão. Não invente nada. O que não foi dito fica "" ou [].
 
-A pessoa fala de forma natural, com pausa, repetição e correção ("não, foi o Ismael"). A transcrição
-pode vir com erro de grafia. Entenda o sentido, não a letra. Vale a última versão do que ela disse.
+tipo: gi (padrão) | nogi (sem kimono) | drill (só repetição, sem nenhum rola) | openmat (só se disser open mat ou treino livre) | privada (aula particular) | competicao (campeonato, copa, "competi").
+duracao, do treino e do rola: em minutos, só se falar ("hora e meia" = 90). Não some nem estime: sem falar, 0.
+evento: nome do campeonato. colocacao: ouro (campeão) | prata (vice) | bronze (terceiro) | participou (sem pódio).
 
-Devolva SOMENTE o JSON, sem texto antes ou depois:
-{
-  "duracao": 60,
-  "tipo": "gi",
-  "academia": "nome ou vazio",
-  "professor": "nome ou vazio",
-  "evento": "nome do campeonato ou vazio",
-  "colocacao": "ouro, prata, bronze, participou ou vazio",
-  "posicoes": ["de_la_riva"],
-  "tecnicas": [{ "nome": "Raspagem de gancho", "reps": 0 }],
-  "nota": "o relato limpo, em primeira pessoa, sem repetição",
-  "rolas": [
-    {
-      "parceiro": "nome ou vazio",
-      "duracao": 5,
-      "ptsMeus": ["queda", "passagem", "montada"],
-      "ptsDele": ["raspagem"],
-      "tecMeus": { "passagem": ["Passagem toureando"] },
-      "tecDele": {},
-      "vantMinhas": 0,
-      "vantDele": 0,
-      "subsAplicadas": [],
-      "subsSofridas": ["Armlock da guarda fechada"]
-    }
-  ]
-}
+Pessoas: "professor/mestre X", "aula do X" => professor. "na academia Z", "no CT Z" => academia. "rolei/lutei com Y", "peguei o Y" => parceiro.
+- Só entra nome que foi dito. "o professor", "na academia" ou "quatro rolas" sem nome: "".
+- Nome que soa como um cadastrado (Ismail = Ismael): escreva como no cadastro. Senão é gente nova: escreva como foi dito.
 
-REGRAS DE INTERPRETAÇÃO
+rolas: um item por rola ou luta, mesmo sem detalhe: "quatro rolas" = 4 itens, com eventos [] nos que sobram. Na competição parceiro é o adversário. Sem rola: [].
+eventos: cada coisa entra UMA vez, só no rola em que aconteceu. "dois rolas com o Beto, ele me raspou no primeiro e no segundo eu passei" = 2 itens: o primeiro só com a raspagem, o segundo só com a passagem.
+- quem: "eu" (quem relata) ou "outro" (o parceiro ou a parceira). "raspei ela", "passei", "peguei as costas" => eu. "ela me raspou", "ele me passou", "tomei queda" => outro.
+- acao: queda (derrubar) | raspagem (raspar, inverter) | passagem (passar a guarda) | joelho (joelho na barriga) | montada | costas | vantagem (só se disser "vantagem") | finalizacao. Outra coisa não é evento.
+- finalizacao: quem é quem FINALIZOU. "finalizei", "ele bateu" => eu. "ele me pegou de", "me finalizou", "fui finalizado" => outro.
+- vezes: 1, ou quantas ele falou ("duas vezes" => 2).
+- tecnica: como foi feito, sempre que ele disser: "passei de leg drag" => "Leg drag"; "raspei da X por trás" => "Raspagem de X-guard para trás"; "derrubei de single leg" => "Single leg". Na finalizacao, o golpe: se disse de onde saiu ("chave de braço dos cem quilos"), o nome dessa posição ("Armlock dos 100kg"); se não disse, só o golpe ("Armlock"), sem supor a posição.
 
-Tipo do treino (um só):
-- gi: aula com kimono. É o padrão quando não falar.
-- nogi: "sem kimono", "no gi", "de rash guard".
-- drill: o treino INTEIRO foi repetição de técnica, sem rola. Se teve rola, é gi ou nogi.
-- openmat: "open mat", "treino livre", sem aula.
-- privada: "aula particular", "particular", "aula privada".
-- competicao: "campeonato", "competi", "torneio", "lutei no", "copa".
+Nome de técnica: copie INTEIRO do catálogo, com os parênteses, a opção mais simples que bate com a fala. Se nenhuma bate, escreva como foi dito.
+tecnicas: o que o professor ensinou ou foi drillado, com reps (0 se não falar). O que aconteceu no rola não entra.
+posicoes: a posição que foi tema da aula, pelo id ("aula de De La Riva" => de_la_riva; aula ou semana de passagem => passando; de queda => em_pe). Só quando a aula foi sobre a posição: técnica ensinada não vira posição, e o que houve no rola não é tema.
+nota: o relato limpo em primeira pessoa, com o que sentiu e onde travou, sem repetir frase.`,
+    user: `Relato: ${semBati(texto)}
 
-Quem é quem:
-- "treinei com o professor X", "aula do X", "o mestre X", "o sensei X" => professor
-- "na academia Z", "lá na Z", "no CT Z" => academia
-- "rolei com Y", "lutei com Y", "peguei o Y", "caí com o Y", "fiz um rola com o Y" => parceiro daquele rola
-- Na competição, cada luta é um rola e "parceiro" é o nome do adversário.
-- Se o nome estiver nas listas de cadastrados, use exatamente como está lá, mesmo que a fala tenha
-  escrito diferente ("ismail", "ysmael" => "Ismael").
-- Nome que não está na lista é gente nova: devolva como foi falado, com a primeira letra maiúscula.
-- Nunca troque um nome por outro parecido que é de outra pessoa.
-- A mesma pessoa não é professor e parceiro ao mesmo tempo, a menos que a fala diga que rolou com o professor.
-- Cada parceiro citado é um rola diferente, a menos que a fala diga vários com a mesma pessoa ("dois rolas com o Marcão" => 2 rolas).
-
-O que ele fez (ptsMeus) e o que sofreu (ptsDele), um item por vez que aconteceu:
-- ids válidos, exatamente estes: queda, raspagem, joelho, passagem, montada, costas
-- "ganhei a queda", "derrubei", "botei pra baixo" => ptsMeus: queda
-- "raspei ele", "inverti" => ptsMeus: raspagem
-- "passei a guarda", "passei por cima" => ptsMeus: passagem
-- "joelho na barriga", "botei o joelho" => ptsMeus: joelho
-- "cheguei na montada", "montei nele" => ptsMeus: montada
-- "peguei as costas", "pus os ganchos" => ptsMeus: costas
-- "tomei uma raspagem", "ele me raspou" => ptsDele: raspagem
-- "ele me passou", "passou minha guarda" => ptsDele: passagem
-- "ele me derrubou", "tomei queda" => ptsDele: queda
-- "ele me montou", "pegou minhas costas" => ptsDele: montada / costas
-- "duas vezes" => o item aparece duas vezes.
-- "vantagem" => conte em vantMinhas ou vantDele.
-- Se a pessoa disser COMO fez o ponto, ponha a técnica em tecMeus (ou tecDele), com a chave do ponto:
-  "raspei da X por trás" => tecMeus: { "raspagem": ["Raspagem de X-guard para trás"] };
-  "passei no toureando" => tecMeus: { "passagem": ["Passagem toureando"] }.
-  Só com nome EXATO da lista de técnicas. Se não tiver certeza de qual é, deixe de fora: o ponto já vale.
-
-Finalizações:
-- "finalizei", "peguei de", "bateu pra mim", "fiz ele bater" => subsAplicadas
-- "fui finalizado", "bati", "tomei um", "ele me pegou de" => subsSofridas
-- Use o nome EXATO da lista de finalizações quando reconhecer ("mata leão" => "Mata-leão").
-  Se não reconhecer, use como foi falado.
-- O mesmo golpe tem uma versão por posição ("Armlock da montada", "Armlock dos 100kg").
-  "Chave de braço" é o mesmo que armlock.
-  Quando a pessoa disser de onde saiu ("armlock da montada"), use a versão daquela posição.
-  Quando NÃO disser, devolva só o nome do golpe como foi falado ("Armlock", "Kimura"): o app escolhe
-  a posição pelo resto do rola. Nunca invente a posição.
-- Cada finalização que aconteceu é um item: "finalizei ele duas vezes de triângulo" => o item duas vezes.
-
-Posição da aula (posicoes):
-- O tema da aula: "a aula foi de De La Riva", "semana de guarda X", "treinamos passagem" => o id da
-  posição, exatamente como na lista de posições. Pode ser mais de uma. Vazio quando não falar.
-- Posição não é técnica: "De La Riva", "Guarda X", "Montada" vão em posicoes, não em tecnicas.
-
-Técnicas da aula (tecnicas):
-- O que o professor passou na aula ou o que foi drillado: "a aula foi de raspagem de gancho",
-  "drillei armlock da guarda 50 vezes" => { "nome": "...", "reps": 50 }.
-- Use o nome EXATO da lista de técnicas quando reconhecer. reps é 0 quando não falar.
-- Finalização que aconteceu no rola não entra aqui.
-
-Duração:
-- Se não falar, use 60 para treino e 5 para cada rola (6 na competição).
-- "uma hora" = 60, "hora e meia" = 90, "duas horas" = 120.
-
-Competição:
-- evento: o nome do campeonato, se falar.
-- colocacao: "fui campeão", "ouro" => ouro; "vice", "prata" => prata; "bronze", "terceiro" => bronze;
-  "não subi no pódio", "perdi na primeira" => participou.
-
-A nota:
-- Reescreva o relato de forma limpa e em primeira pessoa, mantendo o que a pessoa sentiu e onde travou.
-- NUNCA repita frases. Se a transcrição veio com eco, escreva uma vez só.
-- Não invente nada que não foi dito.
-
-Se não conseguir identificar nenhum rola, devolva "rolas": [].`,
-    user: `Relato falado:
-${String(p.texto || '').slice(0, 6000)}
-
-Parceiros cadastrados: ${(p.parceiros || []).slice(0, 300).join(', ') || 'nenhum'}
-Professores cadastrados: ${(p.professores || []).slice(0, 50).join(', ') || 'nenhum'}
-Academias cadastradas: ${(p.academias || []).slice(0, 50).join(', ') || 'nenhuma'}
-Finalizações conhecidas: ${(p.finalizacoes || []).slice(0, 300).join(', ')}
-Técnicas conhecidas: ${(p.tecnicas || []).slice(0, 700).join(', ')}
-Posições (id: nome): ${(p.posicoes || []).slice(0, 60).join('; ') || 'nenhuma'}`,
-  }),
+Parceiros: ${gente(p.parceiros, 300)}
+Professores: ${gente(p.professores, 50)}
+Academias: ${gente(p.academias, 50)}
+Catálogo: ${tecnicasDaFala(texto, [...nomes(p.tecnicas, 700), ...nomes(p.finalizacoes, 300)]).join('; ') || '-'}
+Ids de posição: ${nomes(p.posicoes, 60).map((x) => x.split(':')[0]).join(' ') || '-'}`,
+    };
+  },
 
   autopreencher: (p) => ({
     modelo: MODELO_JSON,
@@ -418,14 +371,14 @@ export default async function handler(req, res) {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
       body: JSON.stringify({
         model: cfg.modelo,
-        temperature: cfg.json ? 0.3 : 0.4,
+        temperature: cfg.temperatura ?? (cfg.json ? 0.3 : 0.4),
         max_tokens: cfg.maxTokens || 1800,
         ...(cfg.esforco ? { reasoning_effort: cfg.esforco } : {}),
         messages: [
           { role: 'system', content: cfg.system },
           { role: 'user', content: cfg.user },
         ],
-        ...(cfg.json ? { response_format: { type: 'json_object' } } : {}),
+        ...(cfg.json ? { response_format: cfg.formato || { type: 'json_object' } } : {}),
       }),
     });
 
@@ -442,7 +395,8 @@ export default async function handler(req, res) {
 
     if (cfg.json) {
       try {
-        return res.status(200).json({ ok: true, dados: JSON.parse(texto) });
+        const dados = JSON.parse(texto);
+        return res.status(200).json({ ok: true, dados: acao === 'ler_treino' ? conferirTreino(dados, params) : dados });
       } catch {
         return res.status(200).json({ ok: true, texto, aviso: 'A IA não devolveu JSON válido.' });
       }

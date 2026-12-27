@@ -56,9 +56,9 @@ const paraBase64 = (blob) => new Promise((ok, falha) => {
 const erroDaResposta = (status, corpo) => (
   status === 401 ? 'Entre na sua conta pra registrar falando.'
     : status === 402 ? 'Registrar falando é do Premium.'
-      : status === 429 ? (/por hoje/.test(corpo?.erro) && corpo.erro) || 'Muita gravação seguida. Espera um minuto e tenta de novo.'
+      : status === 429 ? (/por hoje/.test(corpo?.erro) && corpo.erro) || 'Muita gente gravando agora. Espere um minuto e tente de novo, ou toque na caixa de texto e use o microfone do teclado.'
         : status === 413 ? corpo?.erro
-          : 'A transcrição falhou. O áudio ficou guardado: tente de novo.'
+          : 'A transcrição falhou. O áudio ficou guardado: tente de novo, ou toque na caixa de texto e use o microfone do teclado.'
 );
 
 export default function Voz({
