@@ -56,7 +56,7 @@ const paraBase64 = (blob) => new Promise((ok, falha) => {
 const erroDaResposta = (status, corpo) => (
   status === 401 ? 'Entre na sua conta pra registrar falando.'
     : status === 402 ? 'Registrar falando é do Premium.'
-      : status === 429 ? (/por hoje/.test(corpo?.erro) && corpo.erro) || 'Muita gente gravando agora. Espere um minuto e tente de novo, ou toque na caixa de texto e use o microfone do teclado.'
+      : status === 429 ? `${corpo?.erro || 'Muita gente usando a IA agora. Espere um minuto e tente de novo.'} Se preferir, toque na caixa de texto e use o microfone do teclado.`
         : status === 413 ? corpo?.erro
           : 'A transcrição falhou. O áudio ficou guardado: tente de novo, ou toque na caixa de texto e use o microfone do teclado.'
 );
@@ -225,6 +225,7 @@ export default function Voz({
     if (falado.length < 10) { setErro('Fale um pouco mais, não deu pra entender.'); return; }
     setLendo(true);
     setErro('');
+    let motivo = 'Não consegui falar com a IA agora.';
     try {
       const resposta = await buscar('/api/ia', {
         method: 'POST',
@@ -242,6 +243,7 @@ export default function Voz({
       }, 90000);
       const corpo = await resposta.json().catch(() => ({}));
       if (resposta.status === 402 || resposta.status === 401) { setErro(erroDaResposta(resposta.status, corpo)); return; }
+      if (resposta.status === 429 && corpo.erro) motivo = `${corpo.erro.split('. ')[0]}.`.replace('..', '.');
       if (!resposta.ok || !corpo?.dados) throw new Error('falhou');
       /* posição que veio como técnica ("De La Riva") vai pra posição da aula */
       const slugDe = Object.fromEntries(positions.map((p) => [p.id, p.slug]));
@@ -256,7 +258,7 @@ export default function Voz({
     } catch {
       /* sem IA, o que você falou vai pra anotação e você completa */
       onPronto({ nota: falado }, falado);
-      toast('Guardei o que você falou na anotação');
+      toast(`${motivo} Sua fala está na anotação.`, 'err');
       onClose();
     } finally {
       setLendo(false);

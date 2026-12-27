@@ -237,7 +237,7 @@ export function conferirTreino(dados, { texto = '', tecnicas = [], finalizacoes 
     tipo: dados.tipo === 'openmat' && !/open ?mat|treino livre/.test(normal(texto)) ? 'gi' : dados.tipo,
     professor: dito(dados.professor, professores),
     academia: dito(dados.academia, academias),
-    tecnicas: (dados.tecnicas || []).filter((t) => t?.nome).map((t) => ({ ...t, nome: inteiro(t.nome) })),
+    tecnicas: (dados.tecnicas || []).filter((t) => t?.nome).slice(0, 8).map((t) => ({ ...t, nome: inteiro(t.nome) })),
     rolas: (dados.rolas || []).map(rola),
   };
 }

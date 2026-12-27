@@ -15,13 +15,21 @@ process.env.VITE_SUPABASE_ANON_KEY = 'anon';
 let cobranca = false;
 let enviado = null; /* o que foi pro Whisper */
 let pedido = ''; /* o que foi pra IA de texto */
+let cota = null; /* (modelo) => resposta da Groq sem cota, ou null pra atender */
+const modelos = []; /* os que a Groq recebeu, em ordem */
 globalThis.fetch = async (url, opts = {}) => {
   const token = String(opts.headers?.Authorization || '').replace('Bearer ', '');
   const json = (corpo, ok = true) => ({ ok, status: ok ? 200 : 401, json: async () => corpo, text: async () => JSON.stringify(corpo) });
-  if (url.includes('/auth/v1/user')) return json({ id: token }, ['aluno', 'premium', 'admin', 'insistente', 'loop', 'livro'].includes(token));
+  if (url.includes('/auth/v1/user')) return json({ id: token }, ['aluno', 'premium', 'admin', 'insistente', 'loop', 'livro', 'cota', 'cota2'].includes(token));
   if (url.includes('/rpc/sou_admin')) return json(token === 'admin');
   if (url.includes('/rest/v1/chave')) return json([{ ligada: cobranca }]);
   if (url.includes('/rpc/meu_acesso')) return json([{ premium: token === 'premium' }]);
+  if (url.includes('groq.com')) {
+    const modelo = typeof opts.body === 'string' ? JSON.parse(opts.body).model : opts.body.get('model');
+    modelos.push(modelo);
+    const r = cota?.(modelo);
+    if (r) return r;
+  }
   if (url.includes('audio/transcriptions')) {
     enviado = opts.body;
     return json({ text: 'x', segments: [{ text: ' Rolei com o Maurício.' }, { text: ' Legendas pela comunidade Amara.org' }] });
@@ -77,7 +85,7 @@ const relogio = Date.now;
 let andou = 0;
 Date.now = () => relogio() + andou;
 const emLoop = async (quem, acao) => { let certas = 0; for (let i = 0; i < 65; i++) { andou += 61_000; if (await chamar(acao, quem) === 200) certas++; } return certas; };
-ok('a mesma conta usa a IA 60 vezes no dia, e para', await emLoop('loop', 'autopreencher'), 60);
+ok('a mesma conta usa a IA 12 vezes no dia, e para', await emLoop('loop', 'autopreencher'), 12);
 ok('e o aviso diz que é o limite do dia', /por hoje/.test(corpo.erro), true);
 ok('admin não tem teto por dia', await emLoop('admin', 'classificar_videos'), 65);
 Date.now = relogio;
@@ -113,6 +121,31 @@ ok('sem conta, não transcreve', await chamar('transcrever', null, { audio }), 4
 
 ok('classificar vídeo: aluno não', await chamar('classificar_videos', 'aluno'), 403);
 ok('classificar vídeo: admin sim', await chamar('classificar_videos', 'admin'), 200);
+
+/* ---------- a cota é do app inteiro ---------- */
+const cheia = (texto, seg = 0.01) => new Response(JSON.stringify({ error: { message: texto } }), { status: 429, headers: { 'retry-after': String(seg) } });
+const DIA = 'Rate limit reached on requests per day (RPD): Limit 100';
+const MINUTO = 'Rate limit reached on tokens per minute (TPM): Limit 8000';
+const [GRANDE, PEQUENO] = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
+const comCota = async (fn, ...args) => { cota = fn; modelos.length = 0; const s = await chamar(...args); cota = null; return s; };
+
+let vez = 0;
+ok('passou do minuto: o servidor espera e tenta de novo', [await comCota(() => (vez++ < 2 ? cheia(MINUTO) : null), 'ler_treino', 'cota'), ...modelos].join(), [200, GRANDE, GRANDE, GRANDE].join());
+ok('espera longa demais: vai pro modelo de reserva', [await comCota((m) => (m === GRANDE ? cheia(MINUTO, 50) : null), 'ler_treino', 'cota'), ...modelos].join(), [200, GRANDE, PEQUENO].join());
+ok('acabou o dia: a voz vai pro modelo de reserva', [await comCota((m) => (m === GRANDE ? cheia(DIA) : null), 'ler_treino', 'cota'), ...modelos].join(), [200, GRANDE, PEQUENO].join());
+ok('o áudio também', [await comCota((m) => (m === 'whisper-large-v3' ? cheia(DIA) : null), 'transcrever', 'cota', { audio }), ...modelos].join(), '200,whisper-large-v3,whisper-large-v3-turbo');
+ok('a análise não gasta a reserva da voz', [await comCota(() => cheia(DIA), 'analisar', 'cota'), ...modelos].join(), [429, GRANDE].join());
+let recusas = 0;
+for (let i = 0; i < 15; i++) if (await comCota(() => cheia(DIA), 'ler_treino', 'cota2') === 429) recusas++;
+ok('sem cota nenhuma, a mensagem diz que é o limite de hoje', /limite de uso por hoje/.test(corpo.erro), true);
+ok('e o que a Groq recusou não conta no limite da pessoa', [recusas, await chamar('ler_treino', 'cota2')].join(), '15,200');
+ok('a esteira do acervo não espera no servidor e lê o motivo', [await comCota(() => cheia(MINUTO), 'classificar_videos', 'admin'), modelos.length, /per minute/.test(corpo.detalhe)].join(), '429,1,true');
+const restam = (n) => () => new Response('{"choices":[{"message":{"content":"{}"}}]}', { headers: { 'x-ratelimit-remaining-requests': String(n), 'x-ratelimit-limit-requests': '100' } });
+await comCota(restam(12), 'ler_treino', 'cota');
+ok('restam poucos: a análise para antes, a voz continua', [await comCota(null, 'analisar', 'premium'), modelos.length, await chamar('ler_treino', 'cota')].join(), '429,0,200');
+andou = 6 * 3600_000; Date.now = () => relogio() + andou;
+ok('a cota volta aos poucos: 6 horas depois a análise volta', await chamar('analisar', 'premium'), 200);
+Date.now = relogio;
 
 console.log(falhas ? `\n${falhas} falha(s)` : '\ntudo certo');
 process.exit(falhas ? 1 : 0);

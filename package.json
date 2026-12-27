@@ -42,6 +42,7 @@
     "teste:copia": "node scripts/teste-copia.mjs",
     "teste:liga-sql": "node scripts/teste-liga-sql.mjs",
     "teste:liga-visual": "node scripts/teste-liga-visual.mjs",
+    "teste:voz-visual": "node scripts/teste-voz-visual.mjs",
     "teste:medir": "node scripts/teste-medir.mjs",
     "teste:periodo": "node scripts/teste-periodo.mjs",
     "teste:competicao": "node scripts/teste-competicao.mjs",

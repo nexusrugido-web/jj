@@ -15,7 +15,7 @@ export function ToastProvider({ children }) {
   const push = useCallback((texto, tipo = 'ok') => {
     const id = Math.random().toString(36).slice(2);
     setLista((l) => [...l, { id, texto, tipo }]);
-    setTimeout(() => setLista((l) => l.filter((t) => t.id !== id)), 2600);
+    setTimeout(() => setLista((l) => l.filter((t) => t.id !== id)), Math.max(2600, String(texto).length * 70)); // aviso comprido fica até dar pra ler
   }, []);
   /* aviso de quem está fora das telas (o App, que é quem monta este provedor) */
   useEffect(() => {

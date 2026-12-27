@@ -3,7 +3,6 @@
    Configure na Vercel: Settings > Environment Variables > GROQ_API_KEY
 
    Ações:
-   - validar_tecnica : usa busca web real (groq/compound) pra checar regra IBJJF
    - autopreencher   : preenche os campos da técnica só pelo nome
    - analisar        : lê o resumo do diário e sugere foco
    - transcrever     : o áudio do treino falado vira texto (Whisper)
@@ -22,7 +21,7 @@ const lista = (itens, comDesc = false) =>
   itens.map((x) => (comDesc && x.desc ? `${x.id}: ${x.desc}` : `${x.id} (${x.nome})`)).join('\n');
 
 const MODELO_JSON = 'openai/gpt-oss-120b';
-const MODELO_WEB = 'groq/compound';
+const MODELO_RESERVA = 'openai/gpt-oss-20b';
 
 /* ============================================================
    QUEM PODE CHAMAR
@@ -65,7 +64,7 @@ async function barrar(acao, req) {
     }
   }
   if (admin !== true && !cabeNoDia(id)) return { status: 429, erro: 'Você chegou no limite de uso da IA por hoje. Amanhã libera de novo.' };
-  return null;
+  return { id };
 }
 
 /* por conta, nao por IP: o cabecalho do IP e quem chama que escreve,
@@ -84,10 +83,11 @@ function podePassar(id) {
   return true;
 }
 
-/* sem teto por dia, uma conta em loop gasta a cota da Groq de todo mundo.
+/* o app inteiro divide 100 pedidos por dia. Um treino falado são 2 usos (o
+   áudio e a leitura): dá 6 treinos por dia. O que a Groq recusou não conta.
    shortcut: a conta fica na memória e zera ao publicar; passar pro banco se
    um dia houver mais de um servidor. */
-const MAX_DIA = 60;
+const MAX_DIA = 12;
 const USO_DIA = { dia: '', contas: new Map() };
 
 function cabeNoDia(id) {
@@ -98,6 +98,54 @@ function cabeNoDia(id) {
   USO_DIA.contas.set(id, usos + 1);
   return true;
 }
+const devolverUso = (id) => { if (USO_DIA.contas.get(id) > 0) USO_DIA.contas.set(id, USO_DIA.contas.get(id) - 1); };
+
+/* ============================================================
+   A COTA É DO APP INTEIRO
+
+   A Groq conta por modelo: 100 pedidos por dia e 8.000 tokens por
+   minuto no de texto, pra todo mundo junto. Passou do minuto, o servidor
+   espera e tenta de novo. Acabou o dia, a voz vai pro modelo de reserva,
+   que tem cota própria. As outras ações param antes, quando restam
+   poucos pedidos, pra não faltar pro treino falado.
+   ============================================================ */
+const RESERVA_DA_VOZ = 30;
+const ESPERA_MAX = 30_000;
+const DO_DIA = /per day|\((tpd|rpd|asd)\)/i;
+const RESTAM = new Map(); // modelo -> { n, limite, em }: o que a Groq disse na última resposta
+
+function anotarCota(modelo, r) {
+  const [n, limite] = ['remaining', 'limit'].map((x) => Number(r.headers?.get(`x-ratelimit-${x}-requests`) ?? NaN));
+  if (n >= 0 && limite > 0) RESTAM.set(modelo, { n, limite, em: Date.now() });
+}
+/* a cota volta aos poucos ao longo do dia */
+function restamHoje(modelo) {
+  const u = RESTAM.get(modelo);
+  return u ? u.n + ((Date.now() - u.em) / 86_400_000) * u.limite : Infinity;
+}
+
+/* corpo(modelo): o pedido pronto pra cada modelo, na ordem de preferência */
+async function pedirGroq(url, modelos, corpo, { headers = {}, esperar = true } = {}) {
+  const ate = Date.now() + ESPERA_MAX;
+  let detalhe = '';
+  for (const modelo of modelos) {
+    for (;;) {
+      const r = await fetch(url, { signal: AbortSignal.timeout(60000), method: 'POST', headers, body: corpo(modelo) });
+      anotarCota(modelo, r);
+      if (r.status !== 429) return { r };
+      detalhe = await r.text();
+      const ms = (Number(r.headers?.get('retry-after')) || 5) * 1000;
+      if (!esperar || DO_DIA.test(detalhe) || Date.now() + ms > ate) break;
+      await new Promise((ok) => setTimeout(ok, ms));
+    }
+  }
+  console.error('[ia] sem cota', modelos.join(), detalhe.slice(0, 200));
+  return { cheia: semCota(detalhe) };
+}
+const semCota = (detalhe) => ({
+  erro: DO_DIA.test(detalhe) ? 'A IA do app chegou no limite de uso por hoje. Amanhã libera de novo.' : 'Muita gente usando a IA agora. Espere um minuto e tente de novo.',
+  detalhe: detalhe.slice(0, 400),
+});
 
 /* o treino falado com as listas cheias fica perto de 50 mil letras */
 const MAX_PEDIDO = 60_000;
@@ -120,18 +168,22 @@ async function transcrever(p, key) {
   const ext = EXTENSOES.has(p.ext) ? p.ext : 'webm';
   const dica = String(p.dica || '').slice(0, 600);
 
-  const form = new FormData();
-  form.append('file', new Blob([audio], { type: String(p.tipo || `audio/${ext}`).split(';')[0] }), `treino.${ext}`);
-  form.append('model', 'whisper-large-v3');
-  form.append('language', 'pt');
-  form.append('temperature', '0');
-  form.append('response_format', 'verbose_json');
-  if (dica) form.append('prompt', dica);
+  const form = (modelo) => {
+    const f = new FormData();
+    f.append('file', new Blob([audio], { type: String(p.tipo || `audio/${ext}`).split(';')[0] }), `treino.${ext}`);
+    f.append('model', modelo);
+    f.append('language', 'pt');
+    f.append('temperature', '0');
+    f.append('response_format', 'verbose_json');
+    if (dica) f.append('prompt', dica);
+    return f;
+  };
 
-  const r = await fetch(WHISPER, { signal: AbortSignal.timeout(60000), method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form });
+  const { r, cheia } = await pedirGroq(WHISPER, ['whisper-large-v3', 'whisper-large-v3-turbo'], form, { headers: { Authorization: `Bearer ${key}` } });
+  if (cheia) return { status: 429, corpo: cheia };
   if (!r.ok) {
     const t = await r.text();
-    return { status: r.status === 429 ? 429 : 502, corpo: { erro: 'A transcrição falhou.', detalhe: t.slice(0, 400) } };
+    return { status: 502, corpo: { erro: 'A transcrição falhou.', detalhe: t.slice(0, 400) } };
   }
   const data = await r.json();
   return { status: 200, corpo: { ok: true, texto: textoDaTranscricao(data?.segments, data?.text, dica) } };
@@ -178,6 +230,7 @@ const PROMPTS = {
     const gente = (l, n) => nomesDaFala(texto, nomes(l, n)).join(', ') || '-';
     return {
     modelo: MODELO_JSON,
+    reserva: MODELO_RESERVA,
     json: true,
     esforco: 'low',
     temperatura: 0,
@@ -232,16 +285,6 @@ Ids de posição: ${nomes(p.posicoes, 60).map((x) => x.split(':')[0]).join(' ') 
       'detalhes deve ter 2 a 4 frases com os pontos-chave da execução, em português do Brasil, tom direto de professor. ' +
       'restricao: aviso curto sobre legalidade, ou string vazia.',
     user: `Técnica ou posição: "${p.nome}". Contexto do praticante: faixa ${p.faixa || 'branca'}.`,
-  }),
-
-  validar_tecnica: (p) => ({
-    modelo: MODELO_WEB,
-    json: false,
-    system:
-      'Você é um árbitro e professor de Jiu-Jitsu. Consulte as regras atuais da IBJJF na web quando precisar. ' +
-      'Responda em português do Brasil, no máximo 4 frases, tom direto. ' +
-      'Comece com um veredito em MAIÚSCULA: LEGAL, ILEGAL ou ATENÇÃO. Depois explique por quê e cite a fonte encontrada.',
-    user: `Um praticante FAIXA ${String(p.faixa || 'branca').toUpperCase()} cadastrou a técnica "${p.nome}" ${p.modo === 'nogi' ? 'para No-Gi' : p.modo === 'gi' ? 'para Gi' : '(gi e no-gi)'}. Essa técnica é permitida para essa faixa nas regras atuais da IBJJF? Se for uma chave de perna, seja bem específico.`,
   }),
 
   analisar: (p) => ({
@@ -349,44 +392,45 @@ export default async function handler(req, res) {
     console.error('[ia] conta', e);
     return { status: 503, erro: 'Não consegui conferir a sua conta agora. Tente de novo.' };
   });
-  if (barrado) return res.status(barrado.status).json({ erro: barrado.erro });
+  if (barrado.erro) return res.status(barrado.status).json({ erro: barrado.erro });
+  const falhou = (status, corpo) => { devolverUso(barrado.id); return res.status(status).json(corpo); };
 
   if (acao === 'transcrever') {
     try {
       const { status, corpo } = await transcrever(params, key);
-      return res.status(status).json(corpo);
+      return status === 200 ? res.status(200).json(corpo) : falhou(status, corpo);
     } catch (e) {
-      return res.status(500).json({ erro: 'Falha ao transcrever.', detalhe: String(e?.message || e) });
+      return falhou(500, { erro: 'Falha ao transcrever.', detalhe: String(e?.message || e) });
     }
   }
 
   if (params.nome) params.nome = String(params.nome).slice(0, 150);
   const cfg = build(params);
-  if (cfg.user.length > MAX_PEDIDO) return res.status(413).json({ erro: 'Texto grande demais pra IA. Mande um pedaço menor.' });
+  if (cfg.user.length > MAX_PEDIDO) return falhou(413, { erro: 'Texto grande demais pra IA. Mande um pedaço menor.' });
+  if (acao !== 'ler_treino' && restamHoje(cfg.modelo) < RESERVA_DA_VOZ) return falhou(429, semCota('per day'));
 
   try {
-    const r = await fetch(GROQ, {
-      signal: AbortSignal.timeout(60000),
-      method: 'POST',
+    const { r, cheia } = await pedirGroq(GROQ, [cfg.modelo, cfg.reserva].filter(Boolean), (model) => JSON.stringify({
+      model,
+      temperature: cfg.temperatura ?? (cfg.json ? 0.3 : 0.4),
+      max_tokens: cfg.maxTokens || 1800,
+      ...(cfg.esforco ? { reasoning_effort: cfg.esforco } : {}),
+      messages: [
+        { role: 'system', content: cfg.system },
+        { role: 'user', content: cfg.user },
+      ],
+      ...(cfg.json ? { response_format: cfg.formato || { type: 'json_object' } } : {}),
+    }), {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-      body: JSON.stringify({
-        model: cfg.modelo,
-        temperature: cfg.temperatura ?? (cfg.json ? 0.3 : 0.4),
-        max_tokens: cfg.maxTokens || 1800,
-        ...(cfg.esforco ? { reasoning_effort: cfg.esforco } : {}),
-        messages: [
-          { role: 'system', content: cfg.system },
-          { role: 'user', content: cfg.user },
-        ],
-        ...(cfg.json ? { response_format: cfg.formato || { type: 'json_object' } } : {}),
-      }),
+      esperar: acao !== 'classificar_videos', // a esteira do acervo espera sozinha
     });
+    /* 429 passa como 429: a esteira espera e tenta de novo, em vez de
+       marcar o vídeo como erro */
+    if (cheia) return falhou(429, cheia);
 
     if (!r.ok) {
       const t = await r.text();
-      /* 429 passa como 429: a esteira do acervo espera e tenta de
-         novo, em vez de marcar o vídeo como erro */
-      return res.status(r.status === 429 ? 429 : 502).json({ erro: 'A Groq recusou a chamada.', detalhe: t.slice(0, 400) });
+      return falhou(502, { erro: 'A Groq recusou a chamada.', detalhe: t.slice(0, 400) });
     }
 
     const data = await r.json();
@@ -403,6 +447,6 @@ export default async function handler(req, res) {
     }
     return res.status(200).json({ ok: true, texto });
   } catch (e) {
-    return res.status(500).json({ erro: 'Falha ao falar com a IA.', detalhe: String(e?.message || e) });
+    return falhou(500, { erro: 'Falha ao falar com a IA.', detalhe: String(e?.message || e) });
   }
 }
