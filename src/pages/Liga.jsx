@@ -12,6 +12,7 @@ import Liga from '../components/Liga';
 import RankingOfensivas from '../components/RankingOfensivas';
 import ListaResumida from '../components/ListaResumida';
 import { EVENTOS } from '../lib/xp';
+import { ajusteDe } from '../lib/ajustes';
 import { DIVISOES_LIGA, MINIMO_PRA_SUBIR, MINIMO_DO_GRUPO, nomeDivisao } from '../lib/liga';
 import { MAX_ESCUDOS, SEMANAS_POR_ESCUDO } from '../lib/ofensivaSemanal';
 import { relativo, fmtData } from '../lib/utils';
@@ -163,8 +164,8 @@ function ComoFunciona({ aberto, onClose }) {
             conteudo: (
               <Passos itens={[
                 'Registre qualquer coisa que dê ponto: um treino, uma aula, uma pergunta do quiz.',
-                'O app te coloca num grupo com quem treina no mesmo ritmo que você marcou no cadastro. Enquanto você está sozinho, ele fica procurando adversários.',
-                'O grupo recebe gente a semana toda, até domingo: quem pontua pela primeira vez na semana ocupa uma vaga.',
+                'O app te coloca num grupo com gente da sua divisão e do seu ritmo. Enquanto a sua divisão tem pouca gente, ela corre junto com a mais próxima.',
+                'O grupo recebe gente a semana toda, até domingo: quem pontua pela primeira vez na semana ocupa uma vaga. Se lotar, o grupo pode se dividir em dois, e os seus pontos vão junto.',
                 `A subida e a descida só valem com ${MINIMO_DO_GRUPO} ou mais no grupo. Com 2, a corrida conta os pontos, mas ninguém sobe nem desce.`,
               ]} />
             ),
@@ -187,7 +188,9 @@ function ComoFunciona({ aberto, onClose }) {
               <>
                 <Passos itens={[
                   `O grupo precisa ter ${MINIMO_DO_GRUPO} pessoas ou mais. Com 2, ninguém sobe nem desce, pra ninguém subir só porque o outro sumiu.`,
-                  'Em grupo de 3 a 5, só o 1º sobe e só o último desce. De 6 a 8, sobem os 2 primeiros e descem os 2 últimos.',
+                  ajusteDe('liga_corte', 3) === 1
+                    ? 'Só o 1º do grupo sobe, e só o último desce.'
+                    : 'Em grupo de 3 a 5, só o 1º sobe e só o último desce. De 6 a 8, sobem os 2 primeiros e descem os 2 últimos.',
                   'Além de terminar na frente, precisa de uma semana de verdade: o mínimo de pontos cresce a cada divisão.',
                   'Com lesão que impede o treino marcada em Lesões, você não sobe nem desce na semana. Ninguém precisa treinar machucado pra salvar a divisão.',
                 ]} />

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Trophy, Check, Eye, EyeOff, RefreshCw, Flame, LogOut, UserRound, Undo2, Dumbbell, Crown, Camera, Trash2, UserPlus,
-  Flag, ArrowUp, ArrowDown, Minus, ChevronRight, Shield, Info,
+  Flag, ArrowUp, ArrowDown, Minus, Shield, Info,
 } from 'lucide-react';
 import { useApp } from '../contexto';
 import { supabase } from '../lib/supabase';
@@ -93,6 +93,32 @@ export function Podio({ tres, marca = () => ({}), onVer = () => {} }) {
    meio-dia, que é quando sai o resultado.
    ============================================================ */
 const DIAS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
+
+/* o topo da liga: a divisão na cor dela, e a escada inteira num
+   relance. Tocar abre o que cada divisão dá. */
+function TopoDaLiga({ divisao, sala, total, onAbrir, atualizar }) {
+  const aqui = ORDEM_DIVISOES.indexOf(divisao);
+  return (
+    <div className="liga-topo" style={{ '--cor': (DIVISOES_LIGA[divisao] || DIVISOES_LIGA.branca).cor }}>
+      <div className="row" style={{ gap: 12, alignItems: 'center' }}>
+        <span className="liga-emblema">{divisao === 'preta' ? <Crown size={24} /> : <Trophy size={24} />}</span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="micro muted">{sala ? 'Sua sala · você está' : 'Sua divisão'}</div>
+          <h2 className="liga-divisao-nome">{nomeDivisao(divisao)}</h2>
+          <div className="micro muted">{total} {total === 1 ? 'pessoa' : 'pessoas'} no grupo</div>
+        </div>
+        {atualizar}
+      </div>
+      <button type="button" className="liga-trilha" onClick={onAbrir} aria-label="Ver as divisões">
+        {ORDEM_DIVISOES.map((id, i) => (
+          <span key={id} className={`liga-trilha-passo${i <= aqui ? ' foi' : ''}${i === aqui ? ' aqui' : ''}`} style={{ '--cor': DIVISOES_LIGA[id].cor }}>
+            <i />{nomeDivisao(id)}
+          </span>
+        ))}
+      </button>
+    </div>
+  );
+}
 
 function RelogioDaSemana() {
   const [agora, setAgora] = useState(() => new Date());
@@ -205,9 +231,11 @@ function BarraPraSubir({ divisao, xp = 0, posicao = null, total = 0, onAbrir }) 
       </button>
     );
   }
+  const sobem = corteDoGrupo(Math.max(total, MINIMO_DO_GRUPO), ajusteDe('liga_corte', 3)).sobem;
+  const lugar = sobem === 1 ? 'em 1º' : `entre os ${sobem} primeiros`;
   const cond = [
     { ok: p.pontosOk, sim: `${p.minimo} pontos`, nao: `faltam ${p.falta} pts` },
-    { ok: p.lugarOk, sim: 'entre os classificados', nao: 'alcançar os classificados' },
+    { ok: p.lugarOk, sim: lugar, nao: `terminar ${lugar}` },
     { ok: p.grupoOk, sim: 'grupo valendo', nao: `grupo de ${MINIMO_DO_GRUPO}+` },
   ];
   return (
@@ -559,20 +587,14 @@ export default function Liga({ compacto = false }) {
     <>
     {semanaPassada}
     <Card style={{ marginBottom: compacto ? 0 : 14 }}>
-      <div className="card-head" style={{ marginBottom: 4 }}>
-        <h2 className="h-sec row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <Trophy size={16} /> {linhas[0]?.em_sala ? 'Sua sala' : 'Divisão'}
-          <button type="button" className="divisao-botao" onClick={() => setDivisoesAberto(true)} aria-label="Ver as divisões">
-            <DivisaoTag id={minhaDiv} /> <ChevronRight size={14} className="muted" />
-          </button>
-        </h2>
-        <Btn size="sm" variant="ghost" icon={RefreshCw} onClick={() => buscar({ subir: true })} disabled={carregando} aria-label="Atualizar" />
-      </div>
-      <p className="micro muted row" style={{ gap: 6, marginBottom: 12 }}>
-        <UserRound size={12} /> {total} {total === 1 ? 'pessoa' : 'pessoas'} no grupo
-      </p>
+      <TopoDaLiga
+        divisao={DIVISOES_LIGA[minhaDiv] ? minhaDiv : 'branca'}
+        sala={linhas[0]?.em_sala}
+        total={total}
+        onAbrir={() => setDivisoesAberto(true)}
+        atualizar={<Btn size="sm" variant="ghost" icon={RefreshCw} onClick={() => buscar({ subir: true })} disabled={carregando} aria-label="Atualizar" />}
+      />
       {!compacto && <RelogioDaSemana />}
-      {!compacto && !linhas[0]?.em_sala && <VagasDoGrupo linhas={linhas} tamanho={Math.max(2, ajusteDe('liga_tamanho', 10))} />}
 
       {eu?.saindo && (
         <div className="valida atencao" style={{ marginBottom: 12, alignItems: 'center' }}>
@@ -584,6 +606,7 @@ export default function Liga({ compacto = false }) {
         </div>
       )}
 
+      <div className={comecou ? 'liga-meu' : ''}>
       {!comecou ? (
         <div className="liga-procurando">
           <div className="liga-radar" aria-hidden="true">
@@ -614,9 +637,13 @@ export default function Liga({ compacto = false }) {
                     : 'Empatado com quem está na frente.'}
             </div>
           </div>
-          <span className="num" style={{ fontSize: 19, fontWeight: 700, color: 'var(--accent)' }}>{eu.xp_semana}</span>
+          <span className="num" style={{ fontSize: 24, fontWeight: 800, color: 'var(--accent)' }}>{eu.xp_semana}<small className="micro muted"> pts</small></span>
         </div>
       )}
+      {!compacto && eu && !lesionado && (
+        <BarraPraSubir divisao={minhaDiv} xp={eu.xp_semana} posicao={eu.posicao} total={total} onAbrir={() => setDivisoesAberto(true)} />
+      )}
+      </div>
       {eu && lesionado && (
         <div className="valida" style={{ marginTop: 12 }}>
           <Shield size={15} className="valida-ico" style={{ color: 'var(--jade)' }} />
@@ -625,9 +652,6 @@ export default function Liga({ compacto = false }) {
             Os seus pontos continuam contando. Volte quando estiver liberado.
           </p>
         </div>
-      )}
-      {!compacto && eu && !lesionado && (
-        <BarraPraSubir divisao={minhaDiv} xp={eu.xp_semana} posicao={eu.posicao} total={total} onAbrir={() => setDivisoesAberto(true)} />
       )}
 
       {comecou && !valendo && (
@@ -648,26 +672,31 @@ export default function Liga({ compacto = false }) {
           const div = l.divisao_pessoa || divisao;
           const { sobe, desce } = marca(l);
           return (
-            <button key={l.user_id} type="button" className={`liga-linha ${l.sou_eu ? 'eu' : ''}`} onClick={() => setVendo(l)}>
+            <button key={l.user_id} type="button" className={`liga-linha${l.sou_eu ? ' eu' : ''}${sobe ? ' sobe' : ''}${desce ? ' desce' : ''}`} onClick={() => setVendo(l)}>
               <span className="liga-pos num">{l.posicao}</span>
               <Avatar nome={l.nome} foto={l.foto} className={`liga-avatar${molduraDe(div)}`} />
               <span className="tiny liga-nome" style={{ fontWeight: l.sou_eu ? 600 : 400 }}>
                 {div === 'preta' && <Crown size={12} style={{ color: '#e3b04b', marginRight: 4, verticalAlign: -1 }} />}
                 {l.nome}{l.sou_eu ? ' (você)' : ''}
+                {(l.sequencia > 0 || div !== minhaDiv) && (
+                  <span className="micro muted liga-sub">
+                    {div !== minhaDiv && nomeDivisao(div)}
+                    {div !== minhaDiv && l.sequencia > 0 && ' · '}
+                    {l.sequencia > 0 && <span style={{ color: 'var(--roar)' }} title="semanas de ofensiva"><Flame size={11} /> {l.sequencia} {l.sequencia === 1 ? 'semana' : 'semanas'}</span>}
+                  </span>
+                )}
               </span>
-              {div !== minhaDiv && <DivisaoTag id={div} />}
-              {l.sequencia > 0 && (
-                <span className="micro num row" style={{ gap: 3, color: 'var(--roar)' }} title="semanas de ofensiva">
-                  <Flame size={12} /> {l.sequencia}
-                </span>
-              )}
-              {sobe && <Chip tone="jade">sobe</Chip>}
-              {desce && <Chip tone="blood">desce</Chip>}
-              <span className="num micro" style={{ minWidth: 38, textAlign: 'right' }}>{l.xp_semana}</span>
+              <span className="liga-linha-pts">
+                <span className="num">{l.xp_semana}</span>
+                {sobe && <span style={{ color: 'var(--jade)' }}>sobe</span>}
+                {desce && <span style={{ color: 'var(--blood-claro)' }}>desce</span>}
+              </span>
             </button>
           );
         })}
       </div>}
+
+      {!compacto && !linhas[0]?.em_sala && <VagasDoGrupo linhas={linhas} tamanho={Math.max(MINIMO_DO_GRUPO, ajusteDe('liga_tamanho', 10))} />}
 
       {!compacto && (
         <p className="micro muted" style={{ marginTop: 12, lineHeight: 1.65 }}>

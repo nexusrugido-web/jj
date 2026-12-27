@@ -1582,6 +1582,48 @@ button.liga-linha:hover { border-color: var(--seam-hi); }
 }
 .liga-eu .liga-pos { font-size: 17px; color: var(--accent); }
 
+/* quem está na zona de subir ou de descer, também na borda */
+button.liga-linha.sobe { border-left: 3px solid var(--jade); }
+button.liga-linha.desce { border-left: 3px solid var(--blood); }
+
+/* ---------- o topo: a divisão na cor dela e a escada ---------- */
+.liga-topo {
+  display: flex; flex-direction: column; gap: 14px; padding: 14px; margin-bottom: 12px; border-radius: var(--r);
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--cor) 20%, var(--void)), var(--void) 62%);
+  border: 1px solid color-mix(in srgb, var(--cor) 38%, var(--seam));
+}
+.liga-emblema {
+  flex: none; width: 54px; height: 62px; display: grid; place-items: center; padding-bottom: 6px; color: var(--cor);
+  background: color-mix(in srgb, var(--cor) 22%, var(--mat));
+  clip-path: polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%);
+}
+.liga-divisao-nome { font-family: var(--display); font-size: 25px; font-weight: 800; line-height: 1.15; color: var(--chalk); }
+.liga-trilha { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; width: 100%; min-height: 44px; align-items: center; color: inherit; }
+.liga-trilha-passo { display: flex; flex-direction: column; gap: 6px; font-size: 10.5px; text-align: center; color: var(--dimmer); }
+.liga-trilha-passo i { height: 5px; border-radius: 99px; background: var(--seam-hi); }
+.liga-trilha-passo.foi i { background: var(--cor); }
+.liga-trilha-passo.aqui { color: var(--chalk); font-weight: 700; }
+
+@media (max-width: 360px) {
+  .liga-emblema { width: 42px; height: 50px; }
+  .liga-divisao-nome { font-size: 20px; }
+  .liga-trilha-passo { font-size: 0; }
+  .liga-trilha-passo.aqui { font-size: 10px; white-space: nowrap; }
+  .liga-trilha { align-items: start; padding-top: 12px; }
+  .liga-contagem { font-size: 17px; white-space: nowrap; }
+}
+.liga-linha-pts { flex: none; min-width: 38px; display: flex; flex-direction: column; align-items: flex-end; font-size: 11.5px; font-weight: 700; }
+.liga-linha-pts .num { font-size: 14px; }
+
+/* o seu lugar e o que falta pra subir, num cartão só */
+.liga-meu {
+  border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent) 9%, var(--void));
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--seam));
+}
+.liga-meu .liga-eu, .liga-meu .liga-subir { background: none; border: 0; margin: 0; }
+.liga-meu .liga-subir { padding-top: 0; }
+.liga-meu .liga-pos { font-size: 24px; min-width: 38px; }
+
 /* ---------- foto ou iniciais ---------- */
 .avatar {
   position: relative; flex: none; display: inline-grid; place-items: center;
@@ -1590,6 +1632,8 @@ button.liga-linha:hover { border-color: var(--seam-hi); }
   font-family: var(--display); font-weight: 800; font-size: 12px;
 }
 .avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; display: block; }
+.liga-sub { display: block; margin-top: 1px; font-weight: 400; }
+.liga-sub svg { vertical-align: -1px; }
 .liga-nome { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .perfil-avatar { width: 72px; height: 72px; font-size: 24px; box-shadow: 0 0 0 2px var(--seam-hi); }
 
@@ -1607,9 +1651,9 @@ button.liga-linha:hover { border-color: var(--seam-hi); }
 }
 .liga-dia.foi { color: var(--dimmer); background: color-mix(in srgb, var(--accent) 12%, var(--mat)); border-color: transparent; }
 .liga-dia.hoje { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
-.liga-dia.fim { flex: 1.8; display: flex; gap: 4px; justify-content: center; color: var(--chalk); border-style: dashed; }
+.liga-dia.fim { flex: none; padding: 0 8px; white-space: nowrap; display: flex; align-items: center; gap: 4px; justify-content: center; color: var(--chalk); border-style: dashed; }
 
-.liga-vagas { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.liga-vagas { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .liga-vagas-fila { display: flex; flex-wrap: wrap; gap: 6px; }
 .liga-vaga-cheia { width: 34px; height: 34px; box-shadow: 0 0 0 2px var(--seam-hi); }
 .liga-vaga-cheia.eu { box-shadow: 0 0 0 2px var(--accent); }
@@ -1654,7 +1698,6 @@ button.liga-linha:hover { border-color: var(--seam-hi); }
 .avatar.moldura-roxa { box-shadow: 0 0 0 2px var(--jade); }
 .avatar.moldura-marrom { box-shadow: 0 0 0 2px #e8843c; }
 .avatar.moldura-preta { box-shadow: 0 0 0 2px #e3b04b, 0 0 14px -2px #e3b04b; }
-.divisao-botao { display: inline-flex; align-items: center; gap: 2px; }
 
 .liga-subir {
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; margin-top: 12px;

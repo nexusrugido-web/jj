@@ -11,7 +11,7 @@ register('./como-vite.mjs', import.meta.url);
    ============================================================ */
 const { corteDoGrupo, nomeCurto, relogioDaLiga, faltaTexto, resultadoEmPalavras, praDivisao, naDivisao, progressoPraSubir, beneficiosDa, escudosDaDivisao } = await import('../src/lib/liga.js');
 const { hoje, addDias, dataLocal } = await import('../src/lib/utils.js');
-const { semanaDe } = await import('../src/lib/xp.js');
+const { semanaDe, checarConsistencia } = await import('../src/lib/xp.js');
 
 let falhas = 0;
 const ok = (nome, real, esperado) => {
@@ -77,6 +77,11 @@ ok('corte configurado é respeitado pela barra', progressoPraSubir({ divisao: 'b
 ok('escudos: 2 até o Estadual, 3 do Nacional pra cima', ['branca', 'azul', 'roxa', 'preta', undefined].map(escudosDaDivisao), [2, 2, 3, 3, 2]);
 ok('Nacional: moldura, selo e o escudo extra', beneficiosDa('roxa'), ['Moldura verde na sua foto, na liga e no perfil', 'Selo "Divisão Nacional" na figurinha do story', 'Ofensiva com 3 escudos em vez de 2']);
 ok('Mundial tem a coroa', beneficiosDa('preta').some((b) => b.includes('coroa')), true);
+
+/* ---------- o bônus de ritmo compara com as últimas 8 semanas ---------- */
+const treinosNa = (atras, n) => Array.from({ length: n }, () => ({ data: addDias(semanaDe(), -7 * atras) }));
+const doNovoProVelho = [{ data: hoje() }, ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((a) => treinosNa(a, 4)), ...[9, 10, 11, 12, 13, 14, 15, 16].flatMap((a) => treinosNa(a, 1))];
+ok('1 treino pra quem vem fazendo 4 não ganha o bônus, mesmo que treinasse pouco antes', await checarConsistencia(doNovoProVelho).catch(() => 'deu o bônus'), null);
 
 console.log(falhas ? `\n${falhas} falha(s)` : '\ntudo certo');
 process.exit(falhas ? 1 : 0);

@@ -304,10 +304,10 @@ export function resultadoEmPalavras(r) {
     return { tom: 'accent', titulo: 'Apurando a semana passada', texto: `Você está em ${lugar}, com ${pts}. O resultado sai hoje ao meio-dia, e o treino de domingo registrado até lá ainda conta.` };
   }
   switch (r.resultado) {
-    case 'subiu': return { tom: 'jade', titulo: `Você subiu ${praDivisao(r.divisao_depois)}`, texto: `Terminou em ${lugar}, com ${pts}. Nesta semana você corre num grupo da nova divisão.` };
+    case 'subiu': return { tom: 'jade', titulo: `Você subiu ${praDivisao(r.divisao_depois)}`, texto: `Terminou em ${lugar}, com ${pts}. A partir de agora você corre pela nova divisão.` };
     /* sem vermelho e sem "desceu" no título: semana fraca acontece
        (lesão, viagem, trabalho), e o grupo novo é de gente do seu ritmo */
-    case 'desceu': return { tom: '', titulo: `Nesta semana você corre ${naDivisao(r.divisao_depois)}`, texto: `Terminou em ${lugar}, com ${pts}. Grupo novo, gente do seu ritmo: uma semana boa e você sobe de novo.` };
+    case 'desceu': return { tom: '', titulo: `Nesta semana você corre ${naDivisao(r.divisao_depois)}`, texto: `Terminou em ${lugar}, com ${pts}. Grupo novo: uma semana boa e você sobe de novo.` };
     case 'ficou': {
       const min = minimoPraSubir(r.divisao_antes);
       const faltou = r.posicao === 1 && min && r.xp < min;

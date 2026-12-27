@@ -224,7 +224,8 @@ export async function checarConsistencia(sessions) {
     if (k === sem) continue;
     porSemana[k] = (porSemana[k] || 0) + 1;
   }
-  const semanas = Object.values(porSemana).slice(-8);
+  /* pela data: a lista chega do treino mais novo pro mais antigo */
+  const semanas = Object.keys(porSemana).filter((k) => k < sem).sort().slice(-8).map((k) => porSemana[k]);
   if (semanas.length < 2) return null;
 
   const media = semanas.reduce((a, b) => a + b, 0) / semanas.length;
