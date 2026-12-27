@@ -142,6 +142,9 @@ ok('e o que a Groq recusou não conta no limite da pessoa', [recusas, await cham
 ok('a esteira do acervo não espera no servidor e lê o motivo', [await comCota(() => cheia(MINUTO), 'classificar_videos', 'admin'), modelos.length, /per minute/.test(corpo.detalhe)].join(), '429,1,true');
 const restam = (n) => () => new Response('{"choices":[{"message":{"content":"{}"}}]}', { headers: { 'x-ratelimit-remaining-requests': String(n), 'x-ratelimit-limit-requests': '100' } });
 await comCota(restam(12), 'ler_treino', 'cota');
+ok('aluno não vê a cota do app', await chamar('cota', 'aluno'), 403);
+modelos.length = 0;
+ok('o admin vê o que resta, sem gastar pedido', [await chamar('cota', 'admin'), modelos.length, corpo.modelos.some((m) => m.restam === 12 && m.limite === 100)].join(), '200,0,true');
 ok('restam poucos: a análise para antes, a voz continua', [await comCota(null, 'analisar', 'premium'), modelos.length, await chamar('ler_treino', 'cota')].join(), '429,0,200');
 andou = 6 * 3600_000; Date.now = () => relogio() + andou;
 ok('a cota volta aos poucos: 6 horas depois a análise volta', await chamar('analisar', 'premium'), 200);

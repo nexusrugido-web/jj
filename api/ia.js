@@ -42,6 +42,7 @@ const doSupabase = (caminho, token, corpo) => fetch(`${SUPA}${caminho}`, {
   ...(corpo ? { body: JSON.stringify(corpo) } : {}),
 });
 
+const DO_ADMIN = new Set(['classificar_videos', 'cota']);
 const PREMIUM = new Set(['analisar', 'transcrever', 'ler_treino']);
 const NOME_PREMIUM = { analisar: 'A Análise IA', transcrever: 'Registrar falando', ler_treino: 'Registrar falando' };
 
@@ -53,7 +54,7 @@ async function barrar(acao, req) {
   const { id } = await conta.json();
   if (!podePassar(id)) return { status: 429, erro: 'Muitas chamadas seguidas. Espera um minuto.' };
   const admin = await (await doSupabase('/rest/v1/rpc/sou_admin', token, {})).json().catch(() => false);
-  if (acao === 'classificar_videos' && admin !== true) return { status: 403, erro: 'Só quem administra classifica vídeo.' };
+  if (DO_ADMIN.has(acao) && admin !== true) return { status: 403, erro: 'Só quem administra faz isso.' };
   /* Análise IA e registrar falando são do Premium */
   if (PREMIUM.has(acao) && admin !== true) {
     const chave = await (await doSupabase('/rest/v1/chave?id=eq.cobranca&select=ligada')).json().catch(() => []);
@@ -385,7 +386,7 @@ export default async function handler(req, res) {
   const { acao, ...params } = body || {};
 
   const build = PROMPTS[acao];
-  if (!build && acao !== 'transcrever') return res.status(400).json({ erro: `Ação desconhecida: ${acao}` });
+  if (!build && acao !== 'transcrever' && acao !== 'cota') return res.status(400).json({ erro: `Ação desconhecida: ${acao}` });
 
   /* o Supabase não respondeu: ninguém passa, e a pessoa recebe um aviso */
   const barrado = await barrar(acao, req).catch((e) => {
@@ -394,6 +395,13 @@ export default async function handler(req, res) {
   });
   if (barrado.erro) return res.status(barrado.status).json({ erro: barrado.erro });
   const falhou = (status, corpo) => { devolverUso(barrado.id); return res.status(status).json(corpo); };
+
+  /* o painel de limites: não gasta pedido da Groq */
+  if (acao === 'cota') {
+    return res.status(200).json({
+      modelos: [...RESTAM].map(([modelo, { limite }]) => ({ modelo, limite, restam: Math.min(limite, Math.floor(restamHoje(modelo))) })),
+    });
+  }
 
   if (acao === 'transcrever') {
     try {

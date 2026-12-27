@@ -41,6 +41,7 @@ const PAINEL = {
 const contexto = await navegador.newContext({ serviceWorkers: 'block', viewport: { width: 360, height: 800 }, hasTouch: true, acceptDownloads: true });
 await contexto.route('**/*', async (rota) => {
   const req = rota.request(); const u = new URL(req.url());
+  if (u.pathname === '/api/ia') return rota.fulfill({ json: { modelos: [{ modelo: 'openai/gpt-oss-120b', limite: 100, restam: 88 }] } });
   if (u.origin === app) return rota.continue();
   if (u.host !== 'falso.supabase.co') return rota.abort();
   const responde = (json) => rota.fulfill({ status: 200, headers: cors, json }).catch(() => {});
@@ -53,6 +54,7 @@ await contexto.route('**/*', async (rota) => {
   }
   if (u.pathname.endsWith('/rest/v1/lead')) return responde(lead ? [lead] : []);
   if (u.pathname.endsWith('/rpc/leads_do_app')) return responde(PAINEL);
+  if (u.pathname.endsWith('/rpc/limites_do_app')) return responde({ banco: 370 * 1048576, dos_alunos: 90 * 1048576, ativos: 60, cresceu_30d: 13 * 1048576 });
   if (u.pathname.endsWith('/rpc/sou_admin')) return responde(true);
   return responde(u.pathname.includes('/rpc/') ? null : []);
 });
@@ -109,6 +111,10 @@ try {
 
   await p.setViewportSize({ width: 1200, height: 800 });
   await p.goto(`${app}/?go=admin`, { waitUntil: 'commit' });
+  await p.getByText('370 MB').waitFor();
+  const limites = await p.locator('.card', { hasText: 'Limites do plano grátis' }).innerText();
+  ok('limites: avisa aos 70%, por aluno, meses e IA', /passou de 70%/.test(limites) && /1,5 MB/.test(limites) && /10 meses/.test(limites) && /12 de 100/.test(limites), limites);
+  await foto('limites-admin');
   await p.getByRole('button', { name: 'Leads' }).first().click();
   await p.getByText('ana@exemplo.com').waitFor();
   await foto('leads-admin');
