@@ -22,7 +22,7 @@ export async function load(url, ctx, next) {
   if (r.format === 'module' && typeof r.source !== 'undefined') {
     const txt = r.source.toString();
     if (txt.includes('import.meta.env')) {
-      return { ...r, source: txt.replaceAll('import.meta.env', '({})') };
+      return { ...r, source: txt.replaceAll('import.meta.env', '(globalThis.ENV_DE_TESTE || {})') };
     }
   }
   return r;

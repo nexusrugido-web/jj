@@ -357,9 +357,12 @@ export default function App() {
         if (new URLSearchParams(location.search).get('recuperar') !== '1') setTelaLogin(false);
         await setMeta('viu_login', true);
         iniciarSync();
-        await garantirNuvem();
-        restaurarPontos().catch(() => {});
-        subirPraLiga().catch(() => {});
+        /* sem await: o signIn só termina quando este aviso volta, e a primeira
+           descida da nuvem passa dos 15 s que a volta do Google espera */
+        garantirNuvem().catch(() => {}).then(() => {
+          restaurarPontos().catch(() => {});
+          subirPraLiga().catch(() => {});
+        });
       }
     });
     return () => data?.subscription?.unsubscribe?.();

@@ -133,9 +133,18 @@ function agendar(ms = 1200) {
 }
 
 /* ---------- ciclo completo ---------- */
+/* uma por vez: duas juntas baixam o mesmo registro e criam ele em dobro.
+   A forçada espera a que está rodando; a comum desiste. */
+let emCurso = null;
 export async function sincronizar({ forcar = false } = {}) {
+  if (emCurso && !forcar) return { ok: false, motivo: 'ja_rodando' };
+  const minha = (emCurso || Promise.resolve()).catch(() => {}).then(umCiclo);
+  emCurso = minha;
+  try { return await minha; } finally { if (emCurso === minha) emCurso = null; }
+}
+
+async function umCiclo() {
   if (!supabaseConfigurado) return { ok: false, motivo: 'nao_configurado' };
-  if (estado.rodando && !forcar) return { ok: false, motivo: 'ja_rodando' };
   if (!navigator.onLine) return { ok: false, motivo: 'offline' };
 
   const sess = await sessaoAtual();
