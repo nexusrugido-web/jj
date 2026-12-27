@@ -8,7 +8,7 @@ import InstallPrompt from './components/InstallPrompt';
 import Tour from './components/Tour';
 import { marcarEngajamento , vigiarAtualizacao, versaoDoAparelho } from './lib/pwa';
 import { supabase, supabaseConfigurado, sessaoAtual, voltaDoGoogle } from './lib/supabase';
-import { enfileirar, iniciarSync, onSync, garantirNuvem, juntarCopias, enfileirarAjustes } from './lib/sync';
+import { enfileirar, iniciarSync, onSync, garantirNuvem, juntarCopias, conferirDono, enfileirarAjustes } from './lib/sync';
 import { resumo as calcResumo } from './lib/stats';
 import { minhasTecnicas, resumoGraus } from './lib/graus';
 import { sincronizarAcesso, acessoLocal, guardarCodigoDaUrl } from './lib/plano';
@@ -270,6 +270,8 @@ export default function App() {
           setTelaLogin(true);
         });
         const sess = await passo('sessão', sessaoAtual, 8000);
+        /* entrou outra conta: a página recarrega já sem os dados da anterior */
+        if (sess && await passo('conta', () => conferirDono(sess.user.id), 20000)) return;
         setSessao(sess);
         sessaoAberta = sess;
         if (querRecuperar) { setModoLogin('nova_senha'); setTelaLogin(true); }
@@ -357,8 +359,12 @@ export default function App() {
         /* o link de recuperar senha também entra: a tela de senha nova
            tem que ficar até a pessoa salvar */
         if (new URLSearchParams(location.search).get('recuperar') !== '1') setTelaLogin(false);
+        if (await conferirDono(sess.user.id).catch((e) => { console.error('[conta]', e); return false; })) return;
         await setMeta('viu_login', true);
         iniciarSync();
+        /* o plano é da conta: quem assina e entra já entra no Premium */
+        sincronizarAcesso().then(setAcesso).catch(erroDeAcesso);
+        souAdmin().then(setEhAdmin).catch(() => {});
         /* sem await: o signIn só termina quando este aviso volta, e a primeira
            descida da nuvem passa dos 15 s que a volta do Google espera */
         garantirNuvem().catch(() => {}).then(() => {

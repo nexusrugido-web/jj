@@ -140,7 +140,8 @@ export function subirPraLiga() {
 async function subir() {
   const { data } = await supabase.auth.getSession();
   const uid = data?.session?.user?.id;
-  if (!uid) return false;
+  /* aparelho ainda com os dados de outra conta (sync.js, conferirDono): espera esvaziar */
+  if (!uid || (await getMeta('dono', null)) !== uid) return false;
 
   const semanas = [semanaDe(), semanaDe(addDias(hoje(), -7))];
   const linhas = await db.pontos.where('semana').anyOf(semanas).toArray();

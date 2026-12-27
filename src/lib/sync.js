@@ -1,5 +1,5 @@
 import Dexie from 'dexie';
-import { db, TABELAS_SYNC } from '../db/db';
+import { db, TABELAS_SYNC, DO_APARELHO } from '../db/db';
 import { RENOMEAR } from '../db/renomeios';
 import { uidEstavel, chaveNome } from './uid';
 import { supabase, supabaseConfigurado, sessaoAtual } from './supabase';
@@ -152,12 +152,51 @@ export async function sincronizar({ forcar = false } = {}) {
   try { return await minha; } finally { if (emCurso === minha) emCurso = null; }
 }
 
+/* ============================================================
+   DE QUEM É ESTE APARELHO
+
+   Entrou uma conta diferente da última: o aparelho esvazia antes de
+   qualquer envio. Antes, a conta nova via os treinos e o nome da
+   anterior e levava os pontos dela pra liga. O que a anterior ainda não
+   tinha mandado fica guardado e volta pra fila quando ela entrar.
+   Quem usava sem conta e criou uma continua com o que registrou.
+   Devolve true se trocou; a página recarrega, porque a tela ainda
+   mostra a conta anterior.
+   ============================================================ */
+const FICAM_NA_TROCA = [...DO_APARELHO, 'codigo_ativacao', 'viu_login'];
+let donoDestaAba = null;
+export async function conferirDono(userId) {
+  const esvaziou = await db.transaction('rw', [...TABELAS_DA_DESCIDA, 'outbox'], async (tx) => {
+    tx.semFila = true;
+    const dono = (await db.meta.get('dono'))?.value;
+    if (dono === userId) return false;
+    await db.meta.put({ key: 'dono', value: userId });
+    if (!dono) return false;
+    const guardadas = (await db.meta.get('fila_guardada'))?.value || {};
+    const { finais } = await prontosPraSubir([...await db.outbox.orderBy('id').toArray(), ...foraDaFila.splice(0)]);
+    if (finais.length) guardadas[dono] = [...(guardadas[dono] || []), ...finais.map(({ id, proximaEm, ...i }) => ({ ...i, pronto: 1 }))];
+    const daConta = guardadas[userId] || [];
+    delete guardadas[userId];
+    for (const t of [...TABELAS_SYNC, 'outbox']) await db[t].clear();
+    await db.meta.where('key').noneOf(FICAM_NA_TROCA).delete();
+    await db.meta.put({ key: 'fila_guardada', value: guardadas });
+    if (daConta.length) await db.outbox.bulkAdd(daConta);
+    return true;
+  });
+  /* a outra aba pode ter esvaziado, e esta ainda mostrar a conta anterior */
+  const trocou = esvaziou || (!!donoDestaAba && donoDestaAba !== userId);
+  donoDestaAba = userId;
+  if (trocou && typeof location !== 'undefined') location.reload();
+  return trocou;
+}
+
 async function umCiclo() {
   if (!supabaseConfigurado) return { ok: false, motivo: 'nao_configurado' };
   if (!navigator.onLine) return { ok: false, motivo: 'offline' };
 
   const sess = await sessaoAtual();
   if (!sess) return { ok: false, motivo: 'sem_login' };
+  if (await conferirDono(sess.user.id)) return { ok: false, motivo: 'trocou_conta' };
 
   emitir({ rodando: true, erro: null, ligado: true });
   try {
@@ -238,12 +277,9 @@ async function enviarAoSupabase(linhas) {
   return vao.length ? supabase.from('registros').upsert(vao, { onConflict: 'id' }) : r;
 }
 
-export async function subirFila(userId, enviar = enviarAoSupabase, agora = Date.now()) {
-  const itens = await db.outbox.orderBy('criadoEm').filter((i) => !(i.proximaEm > agora)).limit(400).toArray();
-  if (!itens.length) return { subiram: 0, falharam: 0 };
-
-  // deduplica: só a última versão de cada uid importa; as anteriores saem
-  // junto com ela. Biblioteca intocada que ficou na fila sai sem subir.
+/* só a última versão de cada uid importa; as anteriores saem junto com
+   ela. intactas: o que sai da fila sem subir. */
+async function prontosPraSubir(itens) {
   const ultima = new Map();
   const intactas = [];
   for (const i of itens) {
@@ -252,13 +288,22 @@ export async function subirFila(userId, enviar = enviarAoSupabase, agora = Date.
     if (i.op === 'delete' && await db[i.tabela]?.where('uid').equals(i.uid).count()) { intactas.push(i.id); continue; }
     ultima.set(i.uid, i);
   }
-  if (intactas.length) await db.outbox.bulkDelete(intactas);
   /* cada referência sobe com o id permanente (S3); vale também pro que
-     já estava na fila antes desta versão */
+     já estava na fila antes desta versão. pronto: já foi traduzido, e os
+     números dele são de um aparelho que esvaziou */
   const finais = [];
   for (const i of ultima.values()) {
-    finais.push(i.op === 'upsert' && i.dados ? { ...i, dados: await comReferencias(i.tabela, i.dados) } : i);
+    finais.push(i.op === 'upsert' && i.dados && !i.pronto ? { ...i, dados: await comReferencias(i.tabela, i.dados) } : i);
   }
+  return { finais, intactas };
+}
+
+export async function subirFila(userId, enviar = enviarAoSupabase, agora = Date.now()) {
+  const itens = await db.outbox.orderBy('criadoEm').filter((i) => !(i.proximaEm > agora)).limit(400).toArray();
+  if (!itens.length) return { subiram: 0, falharam: 0 };
+
+  const { finais, intactas } = await prontosPraSubir(itens);
+  if (intactas.length) await db.outbox.bulkDelete(intactas);
   /* sai a versão que subiu e todas as anteriores do mesmo registro,
      inclusive uma recusada antes que ainda esperava a vez: senão ela
      subiria depois por cima da mais nova */
@@ -717,8 +762,10 @@ export async function limparCursor() {
 }
 
 /* ---------- start ---------- */
+let iniciado = false;
 export function iniciarSync() {
-  if (!supabaseConfigurado) return;
+  if (!supabaseConfigurado || iniciado) return; // o aviso de login repete a cada volta pra aba
+  iniciado = true;
   window.addEventListener('online', () => agendar(500));
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') agendar(800);

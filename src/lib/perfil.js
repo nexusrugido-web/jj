@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { getMeta } from '../db/db';
 
 /* ============================================================
    PERFIL PÚBLICO
@@ -64,12 +65,14 @@ export async function removerFoto() {
 }
 
 export async function subirPerfil(settings) {
-  if (!supabase || !settings) return;
+  /* antes do primeiro acesso é tudo padrão: subiria "Praticante", faixa
+     branca, por cima do perfil de quem só trocou de celular */
+  if (!supabase || !settings?.onboardingFeito) return;
 
   try {
     const { data } = await supabase.auth.getSession();
     const uid = data?.session?.user?.id;
-    if (!uid) return;
+    if (!uid || (await getMeta('dono', null)) !== uid) return;
 
     const { error } = await supabase.from('perfil').upsert({
       user_id: uid,

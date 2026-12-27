@@ -83,7 +83,10 @@ export async function trocarSenha(nova) {
 }
 
 export async function sair() {
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut();
+  /* sem internet o Supabase devolve erro e mantém a conta aberta: tira daqui
+     do mesmo jeito, e a página recarrega em seguida */
+  if (error) await supabase.auth.storage.removeItem(supabase.auth.storageKey);
 }
 
 export async function sessaoAtual() {

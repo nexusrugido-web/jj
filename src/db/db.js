@@ -731,6 +731,9 @@ export async function limparDuplicados() {
 
 /* ---------- export / import ---------- */
 const TABLES = ['meta', ...TABELAS_SYNC];
+/* de quem é o aparelho e o que ficou esperando cada conta: não vem de backup
+   nem sai na troca de conta */
+export const DO_APARELHO = ['dono', 'fila_guardada'];
 
 export async function exportAll() {
   const dump = { app: 'tatame-os', versao: 2, exportadoEm: new Date().toISOString(), dados: {} };
@@ -749,15 +752,17 @@ export async function importAll(dump, { substituir = false } = {}) {
   await db.transaction('rw', tabelas.map((t) => db[t]), async () => {
     for (const t of tabelas) {
       if (!dump.dados[t]) continue;
-      if (substituir) await db[t].clear();
-      await db[t].bulkPut(dump.dados[t].map(deAgora(t)));
+      const linhas = t === 'meta' ? dump.dados[t].filter((l) => !DO_APARELHO.includes(l.key)) : dump.dados[t];
+      if (substituir) await (t === 'meta' ? db.meta.where('key').noneOf(DO_APARELHO).delete() : db[t].clear());
+      await db[t].bulkPut(linhas.map(deAgora(t)));
     }
   });
 }
 
 export async function wipeAll() {
   const tabelas = [...TABLES, 'outbox'].filter((t) => db[t]);
-  await db.transaction('rw', tabelas.map((t) => db[t]), async () => {
+  await db.transaction('rw', tabelas.map((t) => db[t]), async (tx) => {
+    tx.semFila = true; // é só deste aparelho: na nuvem nada é apagado
     for (const t of tabelas) await db[t].clear();
   });
 }
