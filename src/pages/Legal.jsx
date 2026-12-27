@@ -13,7 +13,7 @@ import { Card, Btn } from '../components/UI';
    entende não protege ninguém, nem a pessoa nem você.
    ============================================================ */
 
-const ATUALIZADO = '6 de outubro de 2026';
+const ATUALIZADO = '27 de dezembro de 2026';
 const CONTATO = 'batistavisuais@gmail.com';
 
 export function Termos({ onVoltar }) {
@@ -139,7 +139,11 @@ export function Privacidade({ onVoltar }) {
             pagamento nos envia pra liberar o Premium. Se uma compra ficar pela metade, podemos mandar uma mensagem de
             WhatsApp pra esse telefone lembrando de concluir.
           </li>
-          <li>Quando você abre a oferta do Premium e de qual tela veio, em números somados.</li>
+          <li>Quando você abre a oferta do Premium e de qual tela veio. A equipe vê isso em números somados.</li>
+          <li>
+            Se você pedir pra receber novidades (é opcional e vem desmarcado): a data do pedido e o seu WhatsApp, se
+            quiser deixar.
+          </li>
           <li>
             Quando o app dá erro, um relatório técnico do erro (tela, versão, aparelho) pra gente consertar.
             Não vai o conteúdo dos seus treinos.
@@ -148,6 +152,19 @@ export function Privacidade({ onVoltar }) {
         <p>
           Sem conta, nada disso sai do seu aparelho. Com conta, fica guardado no Supabase, em servidor
           protegido por regra que só deixa você ler os seus próprios dados.
+        </p>
+      </Bloco>
+
+      <Bloco titulo="Novidades e ofertas">
+        <p>
+          Só recebe quem pediu, e só quem tem 18 anos ou mais. A equipe usa o seu nome, o seu e-mail e o WhatsApp, se
+          você deixou, pra mandar novidades e ofertas do Neuro Jitsu. Pra mandar a mensagem certa, também vê em que ponto
+          você está no app: se criou a conta, registrou treino, abriu a oferta, comprou ou parou de registrar, e a data do
+          último treino. O conteúdo dos treinos não entra.
+        </p>
+        <p>
+          Pra parar, vá em Ajustes, Novidades. Você sai da lista na hora e o WhatsApp é apagado. Apagar a conta também tira
+          você da lista.
         </p>
       </Bloco>
 

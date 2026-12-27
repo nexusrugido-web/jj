@@ -63,7 +63,7 @@ try {
 
   /* 2. varrer as tabelas pessoais: nenhuma linha que nao seja de B */
   const pessoais = ['admin', 'admin_segredo', 'amizade', 'assinatura', 'ativacao', 'card', 'compra_aula', 'estudo_medida', 'funil_evento',
-    'hotmart_evento', 'midias', 'n8n_segredo', 'notificacao_envio', 'perfil', 'perfis', 'pontos', 'presente_premium', 'push_inscricao',
+    'hotmart_evento', 'lead', 'midias', 'n8n_segredo', 'notificacao_envio', 'perfil', 'perfis', 'pontos', 'presente_premium', 'push_inscricao',
     'recuperacao', 'registros', 'sala_membro'];
   const lidas = await Promise.all(pessoais.flatMap((t) => [b.token, undefined].map(async (token) => [t, await chamar(`/rest/v1/${t}?select=*&limit=50`, { token })])));
   const vazou = lidas.filter(([, r]) => r.linhas && r.j.some((l) => (l.user_id || l.id) !== b.id)).map(([t]) => t);

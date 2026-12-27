@@ -11,6 +11,8 @@ import { supabase, supabaseConfigurado, sessaoAtual, voltaDoGoogle } from './lib
 import { enfileirar, iniciarSync, onSync, garantirNuvem, juntarCopias, conferirDono, enfileirarAjustes } from './lib/sync';
 import { resumo as calcResumo } from './lib/stats';
 import { minhasTecnicas, resumoGraus } from './lib/graus';
+import { guardarLead } from './lib/leads';
+import { idadeDe } from './lib/regras';
 import { sincronizarAcesso, acessoLocal, guardarCodigoDaUrl } from './lib/plano';
 import Renovacao from './components/Renovacao';
 import PremiumNoApp from './components/PremiumNoApp';
@@ -561,8 +563,15 @@ export default function App() {
         <Aceite
           irPara={irPara}
           onSair={() => { window.location.href = 'about:blank'; }}
-          onAceitar={async (registro) => {
+          perguntarNovidades={!!sessao && (idadeDe(settings?.anoNascimento) ?? 18) >= 18}
+          onAceitar={async (registro, novidades) => {
             await salvarSettings({ aceite: registro });
+            /* não segura a entrada: sem internet, a pessoa entra e é avisada */
+            if (novidades) {
+              guardarLead(true, novidades.whatsapp).catch(() => window.dispatchEvent(new CustomEvent('avisar-erro', {
+                detail: 'Não consegui guardar o seu pedido de novidades. Dá pra ligar em Ajustes, Novidades.',
+              })));
+            }
             setPrecisaAceitar(false);
             const s = await getMeta('settings', DEFAULT_SETTINGS);
             if (!s?.onboardingFeito) setOnboarding(true);

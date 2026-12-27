@@ -9,7 +9,9 @@
 
 const celula = (v) => {
   if (v === null || v === undefined) return '';
-  const s = String(v);
+  let s = String(v);
+  /* texto que começa como fórmula roda no Excel, e o nome é o aluno que escreve */
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s) && !/^[+-]?[\d\s.,()-]+$/.test(s)) s = `'${s}`;
   return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 

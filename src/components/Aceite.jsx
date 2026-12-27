@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Check } from 'lucide-react';
-import { Btn } from './UI';
+import { Btn, Field, Input, useToast } from './UI';
+import { limparWhatsapp } from '../lib/leads';
 
 /* ============================================================
    ACEITE
@@ -12,14 +13,26 @@ import { Btn } from './UI';
    Os dois itens ficam separados: um é o contrato, o outro é o
    reconhecimento de que isto não substitui professor nem
    médico. Juntar os dois numa caixa só enfraquece os dois.
+
+   Receber novidades é à parte: opcional, desmarcado, e só aparece
+   pra quem tem conta (é pra ela que o e-mail vai).
    ============================================================ */
 
-export const VERSAO_DOCS = '2026-10-06.1';
+export const VERSAO_DOCS = '2026-12-27.1';
 
-export default function Aceite({ onAceitar, onSair, irPara }) {
+export default function Aceite({ onAceitar, onSair, irPara, perguntarNovidades }) {
   const [contrato, setContrato] = useState(false);
   const [limites, setLimites] = useState(false);
+  const [novidades, setNovidades] = useState(false);
+  const [whatsapp, setWhatsapp] = useState('');
+  const toast = useToast();
   const pronto = contrato && limites;
+
+  function aceitar() {
+    const numero = limparWhatsapp(whatsapp);
+    if (novidades && numero === null) { toast('Confira o WhatsApp: DDD e número. Ou deixe em branco.', 'err'); return; }
+    onAceitar({ versao: VERSAO_DOCS, em: new Date().toISOString() }, novidades ? { whatsapp: numero || null } : null);
+  }
 
   return (
     <div className="entrada">
@@ -58,6 +71,21 @@ export default function Aceite({ onAceitar, onSair, irPara }) {
             </span>
           </button>
 
+          {perguntarNovidades && (
+            <button type="button" className={`aceite ${novidades ? 'on' : ''}`} aria-pressed={novidades} onClick={() => setNovidades(!novidades)}>
+              <span className="aceite-caixa"><Check size={12} strokeWidth={3} /></span>
+              <span className="aceite-txt">
+                Opcional: tenho 18 anos ou mais e quero receber novidades e ofertas do Neuro Jitsu por e-mail. Dá pra sair quando quiser, em Ajustes.
+              </span>
+            </button>
+          )}
+          {perguntarNovidades && novidades && (
+            <Field label="WhatsApp (opcional)" hint="Só se quiser receber por lá também.">
+              <Input type="tel" inputMode="tel" autoComplete="tel" value={whatsapp} placeholder="(11) 91234-5678"
+                onChange={(e) => setWhatsapp(e.target.value)} />
+            </Field>
+          )}
+
           <p className="micro muted" style={{ lineHeight: 1.65 }}>
             Os seus treinos ficam no seu aparelho (e na sua conta, se você criar uma) e não são mostrados pra ninguém sem você mandar.
           </p>
@@ -70,7 +98,7 @@ export default function Aceite({ onAceitar, onSair, irPara }) {
             variant="primary"
             icon={Check}
             disabled={!pronto}
-            onClick={() => onAceitar({ versao: VERSAO_DOCS, em: new Date().toISOString() })}
+            onClick={aceitar}
           >
             Aceitar e continuar
           </Btn>

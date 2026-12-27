@@ -15,6 +15,7 @@ import Numeros from '../components/Numeros';
 import Contas from '../components/Contas';
 import Links from '../components/Links';
 import Recuperacao from '../components/Recuperacao';
+import Leads from '../components/Leads';
 import Vendas from '../components/Vendas';
 import CascaAdmin from '../components/CascaAdmin';
 import TesteAviso from '../components/TesteAviso';
@@ -412,6 +413,8 @@ export default function Admin() {
       {aba === 'links' && <Links />}
 
       {aba === 'vendas' && <Vendas />}
+
+      {aba === 'leads' && <Leads />}
 
       {aba === 'recuperacao' && <Recuperacao />}
 

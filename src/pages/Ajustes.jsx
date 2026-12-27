@@ -1,7 +1,7 @@
 import React, { useRef, useState, useMemo } from 'react';
 import {
   Upload, Trash2, Check, Smartphone, Palette, User, Database, RefreshCw, FileJson, TriangleAlert,
-  ChevronRight, UserRound, LogOut, LogIn, Sparkles, Loader, Info, Bell, BellOff,
+  ChevronRight, UserRound, LogOut, LogIn, Sparkles, Loader, Info, Bell, BellOff, Mail,
 } from 'lucide-react';
 import { useApp } from '../contexto';
 import Plano from '../components/Plano';
@@ -21,6 +21,7 @@ import { baixarArquivo, hoje } from '../lib/utils';
 import { alvoDeHoras, modoDasHoras } from '../lib/metas';
 import { ehStandalone, detectarPlataforma, versaoDoAparelho, buscarVersaoNova } from '../lib/pwa';
 import { supabaseConfigurado, sair, apagarMinhaConta } from '../lib/supabase';
+import { meuLead, guardarLead, limparWhatsapp } from '../lib/leads';
 import { contarPendentes, limparCursor, sincronizar } from '../lib/sync';
 import { minhasTecnicas } from '../lib/graus';
 import Guia from '../components/Guia';
@@ -139,6 +140,7 @@ export default function Ajustes() {
         <LinhaAjuste icone={Info} titulo="Como usar" resumo="O passo a passo do app" onClick={() => abrir('comousar')} />
         <LinhaAjuste icone={Smartphone} titulo="App no celular" resumo={ehStandalone() ? 'Instalado' : 'Rodando no navegador'} onClick={() => abrir('app')} />
         <LinhaAjuste icone={Bell} titulo="Avisos" resumo="Ofensiva e liga, no máximo um por dia" onClick={() => abrir('avisos')} />
+        {sessao && <LinhaAjuste icone={Mail} titulo="Novidades" resumo="Receber por e-mail ou WhatsApp, ou parar" onClick={() => abrir('novidades')} />}
         <LinhaAjuste icone={Database} titulo="Seus dados" resumo="Tudo salva sozinho" onClick={() => abrir('dados')} />
         <LinhaAjuste
           icone={sessao ? UserRound : LogIn}
@@ -358,6 +360,11 @@ export default function Ajustes() {
       {/* ---------- avisos ---------- */}
       <Sheet aberto={aberto === 'avisos'} onClose={fechar} titulo="Avisos">
         <Notificacoes sessao={sessao} />
+      </Sheet>
+
+      {/* ---------- novidades ---------- */}
+      <Sheet aberto={aberto === 'novidades'} onClose={fechar} titulo="Novidades">
+        <Novidades />
       </Sheet>
 
       {/* ---------- seus dados ---------- */}
@@ -640,6 +647,78 @@ function ApagarConta({ aberto, onClose, onBaixarCopia }) {
    o aviso do dia. Uma tela de preferencia pra isso seria mais
    trabalho pra pessoa do que o problema que resolve.
    ============================================================ */
+function Novidades() {
+  const toast = useToast();
+  const [lead, setLead] = useState(undefined); // undefined = perguntando, null = não recebe
+  const [falhou, setFalhou] = useState(false);
+  const [numero, setNumero] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+
+  async function ler() {
+    setFalhou(false);
+    try {
+      const l = await meuLead();
+      setLead(l);
+      setNumero(l?.whatsapp ? `+${l.whatsapp}` : '');
+    } catch { setFalhou(true); }
+  }
+  useEffect(() => { ler(); }, []);
+
+  async function gravar(quero, whatsapp, aviso) {
+    setOcupado(true);
+    try {
+      await guardarLead(quero, whatsapp);
+      await ler();
+      toast(aviso);
+    } catch (e) {
+      toast(/menor de 18/.test(e?.message) ? 'Só pra quem tem 18 anos ou mais.' : 'Não consegui salvar agora. Tente de novo com internet.', 'err');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  function salvarNumero() {
+    const n = limparWhatsapp(numero);
+    if (n === null) { toast('Confira o WhatsApp: DDD e número. Ou deixe em branco.', 'err'); return; }
+    gravar(true, n, n ? 'WhatsApp salvo' : 'WhatsApp apagado');
+  }
+
+  if (falhou) {
+    return (
+      <>
+        <p className="tiny muted">Não consegui ver isso agora. Confira a internet.</p>
+        <Btn icon={RefreshCw} onClick={ler}>Tentar de novo</Btn>
+      </>
+    );
+  }
+  if (lead === undefined) return <p className="tiny muted">Buscando.</p>;
+
+  return (
+    <>
+      <p className="tiny muted" style={{ lineHeight: 1.7 }}>
+        {lead
+          ? 'Você recebe novidades e ofertas do Neuro Jitsu. Se parar, o seu nome sai da lista e o WhatsApp é apagado.'
+          : 'Novidades e ofertas do Neuro Jitsu no e-mail da sua conta, pra quem tem 18 anos ou mais. Dá pra parar quando quiser, aqui mesmo.'}
+      </p>
+      {lead ? (
+        <>
+          <Field label="WhatsApp (opcional)" hint="Só se quiser receber por lá também. Em branco, fica só o e-mail.">
+            <Input type="tel" inputMode="tel" autoComplete="tel" value={numero} placeholder="(11) 91234-5678" onChange={(e) => setNumero(e.target.value)} />
+          </Field>
+          <div className="row wrap" style={{ gap: 8 }}>
+            <Btn variant="primary" icon={Check} disabled={ocupado} onClick={salvarNumero}>Salvar WhatsApp</Btn>
+            <Btn variant="contorno" disabled={ocupado} onClick={() => gravar(false, null, 'Pronto, você saiu da lista')}>Parar de receber</Btn>
+          </div>
+        </>
+      ) : (
+        <Btn variant="primary" icon={Mail} disabled={ocupado} onClick={() => gravar(true, null, 'Pronto, você vai receber as novidades')}>
+          Tenho 18 anos ou mais, quero receber
+        </Btn>
+      )}
+    </>
+  );
+}
+
 function Notificacoes({ sessao }) {
   const toast = useToast();
   const [ligado, setLigado] = useState(false);
