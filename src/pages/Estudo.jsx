@@ -32,7 +32,7 @@ import { useLimite } from '../components/Limite';
 import { podeVer, LIMITES, RECOMENDACOES_NA_TELA, pedirOferta } from '../lib/plano';
 import { Vitrine } from '../components/Plano';
 import { jaComprou, ehLivre } from '../lib/pago';
-import { EVENTOS } from '../lib/xp';
+import { EVENTOS, tetoEstudoSemana } from '../lib/xp';
 
 const NENHUMA = [];
 
@@ -224,7 +224,7 @@ export default function Estudo() {
 
   async function marcarVista(a, segundos) {
     const r = await registrarAulaVista(a, segundos);
-    toast(r.xp ? `+${r.xp} pontos` : r.revisao ? 'Revisto' : 'Aula concluída');
+    toast(r.xp ? `+${r.xp} pontos` : `${r.revisao ? 'Revisto' : 'Aula concluída'}${r.noTeto ? '. O estudo já deu os pontos desta semana' : ''}`);
   }
 
 
@@ -535,7 +535,7 @@ function PontosDoEstudo({ aberto, onClose, cobrando }) {
       </div>
       <p className="micro muted" style={{ lineHeight: 1.7 }}>
         Os pontos contam na liga da semana, que fecha segunda ao meio-dia.
-        O teto por dia existe pra ninguém liderar maratonando vídeo.
+        Aulas e quiz somam no máximo {tetoEstudoSemana()} pontos por semana: o resto vem do tatame.
         {' '}Estudar continua gerando XP. A ofensiva semanal acompanha os treinos realizados no tatame e não depende desses pontos.
         {cobrando ? ` No plano grátis dá pra ver ${LIMITES.aulasPorDia} aula completa e ${LIMITES.shortsPorDia} aula rápida por dia.` : ''}
       </p>

@@ -102,6 +102,28 @@ async function conferir(nome, caso, largura) {
 const [primeiro, ...resto] = Object.entries(CASOS).flatMap(([nome, caso]) => [393, 320].map((l) => [nome, caso, l]));
 await conferir(...primeiro);
 await Promise.all(resto.map((x) => conferir(...x)));
+/* ---------- salvar um treino mostra o que entrou e o que faltou ---------- */
+{
+  const p = await abrir(CASOS.sozinho, 320);
+  ok('a Liga mostra o total de pontos', await p.getByText('seu total').isVisible());
+  await p.evaluate(async () => { const { db } = await import('/src/db/db.js'); await db.pontos.clear(); });
+  await p.goto(`${app}/?go=treinos&novo=1`, { waitUntil: 'commit' });
+  const folha = p.getByRole('dialog').filter({ hasText: 'Treino salvo' });
+  await p.getByRole('button', { name: 'Salvar treino' }).click();
+  await folha.getByText('Escreva uma frase sobre o treino').waitFor({ timeout: 15000 }).catch(() => {});
+  ok('sem anotação: diz o que falta', await folha.getByText('Escreva uma frase sobre o treino').isVisible());
+  await espera(700); await foto(p, 'treino-falta');
+  await folha.getByRole('button', { name: 'Completar' }).click();
+  await p.getByPlaceholder('Escreve livre').fill('segurei a base na meia-guarda');
+  await p.getByRole('button', { name: 'Salvar treino' }).click();
+  await folha.getByText('Treino com anotação').waitFor({ timeout: 15000 }).catch(() => {});
+  ok('completou: mostra os 20 pontos', await folha.getByText('+20', { exact: true }).isVisible());
+  await espera(700); await foto(p, 'treino-ganho');
+  const s = await folha.evaluate((f) => [...f.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className)) /* só a folha: os filtros de trás rolam de lado */;
+  ok('o resumo cabe em 320px', !s.length, s);
+  ok('e continua um treino só', await p.evaluate(async () => { const { db } = await import('/src/db/db.js'); return db.sessions.count(); }) === 1);
+  await p.context().close();
+}
 /* sem esperar o Vite fechar: ele segura o processo */
 await Promise.race([navegador.close(), espera(3000)]);
 console.log(falhas ? `\n${falhas} falha(s)` : '\ntudo certo');

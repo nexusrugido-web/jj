@@ -13,7 +13,7 @@ import { placarDaRola, ROTULO_RESULTADO, TOM_RESULTADO, posicoesImplicadas } fro
 import { CONTEXTOS } from '../lib/graus';
 import Cronometro from '../components/Cronometro';
 import Voz, { temVoz } from '../components/Voz';
-import { darXp, checarConsistencia } from '../lib/xp';
+import { premiarTreino } from '../lib/xp';
 import { SeletorTecnica, ListaFoco, APRENDIZADO } from '../components/SeletorTecnica';
 import PosicaoDaAula, { PosicoesDoTreino } from '../components/PosicaoDaAula';
 import { golpesDoRola, nomeDoGolpe, variacaoProvavel, variacoes, posicoesDoRola, resolverFinalizacao } from '../lib/golpes';
@@ -23,6 +23,7 @@ import {
   Empty, Confirmar, useToast, SubsInput, Busca, PontosInput, ParceiroRapido, Seg, Diamante,
 } from '../components/UI';
 import Calendario from '../components/Calendario';
+import { Linha } from '../components/Guia';
 import ResumoDoTipo, { PodioCategoria } from '../components/ResumoDoTipo';
 import { hoje, fmtDur, relativo, buscaMatch, mesPorExtenso } from '../lib/utils';
 import { recortarHistorico, podeVer, pedirOferta } from '../lib/plano';
@@ -170,6 +171,8 @@ export default function Treinos() {
   const [salvando, setSalvando] = useState(false);
   /* lesão impeditiva sem prazo, perguntando se passou depois do treino */
   const [lesoesAbertas, setLesoesAbertas] = useState([]);
+  /* o que o treino salvo deu de ponto e o que faltou preencher */
+  const [resumo, setResumo] = useState(null);
   /* campeonato: 'hub' (as etapas), 'campeonato', 'luta-N', 'chave' ou 'podio' */
   const [tela, setTela] = useState('hub');
   const [rolasEdit, setRolasEdit] = useState([]);
@@ -452,6 +455,12 @@ export default function Treinos() {
     setTela(ehCompeticao(tipo) ? 'campeonato' : 'hub');
   }
 
+  async function completarTreino() {
+    const s = await db.sessions.get(resumo.id);
+    setResumo(null);
+    if (s) abrirEdicao(s);
+  }
+
   function abrirEdicao(s) {
     setEditando({ ...s, nota: notaDaSessao(s) });
     setRolasEdit((rolasPorSessao.get(s.id) || []).map((r) => ({ ...r })));
@@ -550,25 +559,32 @@ export default function Treinos() {
     /* o treino já está gravado: daqui pra frente nada desfaz ele */
     if (!fechar) {
       setEditando({ ...s, id });
-      try { await premiar(s, id); } catch (e) { console.error('[treino] pontos', e); }
+      try {
+        const { total } = await premiar(s, id);
+        if (total) toast(`Salvo, +${total} pontos`);
+      } catch (e) { console.error('[treino] pontos', e); }
       return id;
     }
     setEditando(null);
-    let ganho = 0;
+    let pontos = null;
+    let temLesao = false;
     let metaFechada = null;
     try {
-      await fecharLesaoAberta();
-      ganho = await premiar(s, id);
+      temLesao = await fecharLesaoAberta();
+      pontos = await premiar(s, id);
       metaFechada = await fecharMetaDoCampeonato(s);
     } catch (e) {
       console.error('[treino] pontos', e);
     }
+    /* a pergunta da lesão vem primeiro: duas folhas juntas se atropelam */
+    if (!metaFechada && !temLesao && pontos && (pontos.total || pontos.faltas.length)) {
+      setResumo({ ...pontos, id });
+      return;
+    }
     toast(metaFechada ? `Campeonato registrado. Meta "${metaFechada}" concluída 🥋`
-      : ganho > 0 ? `Treino salvo, +${ganho} pontos` : 'Treino salvo');
+      : pontos?.total ? `Treino salvo, +${pontos.total} pontos` : 'Treino salvo');
   }
 
-  /* pontos pelo que foi registrado. Reflexão escrita vale mais,
-     porque é ela que transforma registro em aprendizado. */
   /* Quem marcou "não sei quanto tempo" e registrou um treino: o app
      pergunta se a lesão passou. Antes fechava sozinho, e um treino leve
      de quem ainda está se recuperando não quer dizer cura. */
@@ -577,6 +593,7 @@ export default function Treinos() {
       .filter((l) => l.impacto === 'parado' && l.status !== 'curada' && l.prazo === 'nsei')
       .toArray();
     if (abertas.length) setLesoesAbertas(abertas);
+    return abertas.length > 0;
   }
 
   async function confirmarCura() {
@@ -587,43 +604,7 @@ export default function Treinos() {
     toast('Bom te ver de volta. A lesão ficou marcada como curada.');
   }
 
-  async function premiar(s, id) {
-    let total = 0;
-    /* o ponto entra na data do treino, não na de hoje: o treino de
-       segunda registrado na quarta conta na semana em que aconteceu
-       (a liga só aceita enquanto aquela semana está aberta) */
-    const data = s.data && s.data <= hoje() ? s.data : hoje();
-    const temReflexao = String(s.nota || '').trim().length >= 15
-      || rolasEdit.some((r) => String(r.notas || '').trim().length >= 15);
-
-    if (temReflexao) {
-      const p = await darXp('treino', { refId: `treino:${id}`, data, detalhe: s.data });
-      if (p) total += p.xp;
-    }
-
-    /* competir vale um bônus, uma vez por dia */
-    if (ehCompeticao(s.tipo)) {
-      const p = await darXp('competicao', { refId: `competicao:${id}`, data, detalhe: s.competicao?.evento || s.data });
-      if (p) total += p.xp;
-    }
-
-    /* drill não dá ponto de rola: sem resistência não é luta */
-    for (const [i, r] of (s.tipo === 'drill' ? [] : rolasEdit.entries())) {
-      /* na competição o adversário vem pelo nome, não pelo cadastro */
-      const completa = (r.partnerId || (ehCompeticao(s.tipo) && String(r.adversario || '').trim())) && (
-        (r.ptsMeus || []).length || (r.ptsDele || []).length ||
-        (r.subsAplicadas || []).length || (r.subsSofridas || []).length
-      );
-      if (!completa) continue;
-      const p = await darXp('rola', { refId: `rola:${id}:${i}`, data, detalhe: s.data });
-      if (p) total += p.xp;
-    }
-
-    const c = await checarConsistencia([...sessions.filter((x) => x.id !== id), { ...s, id }]);
-    if (c) total += c.xp;
-
-    return total;
-  }
+  const premiar = (s, id) => premiarTreino({ s, id, rolas: rolasEdit, sessions, competicao: ehCompeticao(s.tipo) });
 
   function tituloDoCampeonato() {
     if (tela === 'campeonato') return 'O campeonato';
@@ -1006,6 +987,25 @@ export default function Treinos() {
             }}
           />
         )}
+      </Sheet>
+
+      <Sheet
+        aberto={!!resumo}
+        onClose={() => setResumo(null)}
+        titulo="Treino salvo"
+        subtitulo={resumo?.total ? `+${resumo.total} pontos` : undefined}
+        footer={
+          <>
+            {resumo?.faltas.length > 0 && <Btn variant="ghost" icon={Pencil} onClick={completarTreino}>Completar</Btn>}
+            <Btn variant="primary" icon={Check} onClick={() => setResumo(null)}>Pronto</Btn>
+          </>
+        }
+      >
+        <div className="col" style={{ gap: 8 }}>
+          {resumo?.ganhos.map((g) => <Linha key={g.texto} nome={g.texto} valor={`+${g.xp}`} tom="jade" />)}
+          {resumo?.faltas.length > 0 && <div className="eyebrow" style={{ marginTop: 6 }}>dá pra ganhar mais</div>}
+          {resumo?.faltas.map((f) => <Linha key={f.texto} nome={f.texto} valor={`+${f.xp}`} />)}
+        </div>
       </Sheet>
 
       <Sheet

@@ -49,10 +49,11 @@ ok('rever aula antiga hoje conta', await usadoHoje('aula'), 2);
 await db.aulasVistas.add({ videoId: 'a3', tipo: 'aula', data: ontem, ultima: ontem });
 ok('aula so de ontem nao conta', await usadoHoje('aula'), 2);
 
-await db.pontos.add({ evento: 'quizAcerto', data: hoje, xp: 10 });
-await db.pontos.add({ evento: 'quizErro', data: hoje, xp: 3 });
+/* conta a resposta, não o ponto: no teto de estudo da semana o ponto não nasce */
+await db.quizRespostas.add({ perguntaId: 'q1', acertou: 1, data: hoje });
+await db.quizRespostas.add({ perguntaId: 'q2', acertou: 0, data: hoje });
+await db.quizRespostas.add({ perguntaId: 'q3', acertou: 1, data: ontem });
 await db.pontos.add({ evento: 'treino', data: hoje, xp: 20 });
-await db.pontos.add({ evento: 'quizAcerto', data: ontem, xp: 10 });
 ok('quiz de hoje conta 2, treino nao entra', await usadoHoje('quiz'), 2);
 
 /* ============================================================

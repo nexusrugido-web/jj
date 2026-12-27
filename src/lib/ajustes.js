@@ -17,7 +17,7 @@ const PADRAO = {
   liga_tamanho: 10,
   liga_corte: 3,
   recomendacoes: 10,
-  teto_estudo_semana: 140,
+  teto_estudo_semana: 60,
 };
 
 let cache = null;

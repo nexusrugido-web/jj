@@ -4,7 +4,7 @@ import { Check, X, Lightbulb, ChevronRight, Brain, RotateCcw } from 'lucide-reac
 import { db } from '../db/db';
 import { Card, Btn, Chip, Empty, useToast, useUmToque } from './UI';
 import { perguntasPara, proximaRevisao } from '../db/quiz';
-import { darXp } from '../lib/xp';
+import { darXp, estudoNoTeto, tetoEstudoSemana } from '../lib/xp';
 import { hoje } from '../lib/utils';
 import { useApp } from '../contexto';
 import { limiteDoDia, podeVer, pedirOferta } from '../lib/plano';
@@ -39,6 +39,7 @@ export default function Quiz({ faixa = 'branca', dor = null, tema = null, onSair
   const [escolha, setEscolha] = useState(null);
   const [acertos, setAcertos] = useState(0);
   const [ganho, setGanho] = useState(0);
+  const [noTeto, setNoTeto] = useState(false);
 
   /* a rodada é montada uma vez e fica parada até acabar. Antes ela era
      refeita a cada resposta, e a pergunta seguinte pulava ou repetia */
@@ -77,6 +78,7 @@ export default function Quiz({ faixa = 'branca', dor = null, tema = null, onSair
       refId: `quiz:${p.id}:${hoje()}`, detalhe: p.q.slice(0, 40),
     });
     if (x) setGanho((g) => g + x.xp);
+    else setNoTeto(await estudoNoTeto(acertou ? 'quizAcerto' : 'quizErro'));
   }
 
   function proxima() {
@@ -137,6 +139,7 @@ export default function Quiz({ faixa = 'branca', dor = null, tema = null, onSair
             </p>
           </div>
           {ganho > 0 && <Chip tone="jade">+{ganho} pontos</Chip>}
+          {noTeto && <p className="micro muted">O estudo já deu os pontos desta semana (até {tetoEstudoSemana()}). O resto vem do tatame.</p>}
           {/* o que vem depois, sem a pessoa precisar adivinhar */}
           <div className="valida bom" style={{ maxWidth: 380, textAlign: 'left' }}>
             <Check size={15} className="valida-ico" style={{ color: 'var(--jade)' }} />
@@ -206,7 +209,7 @@ export default function Quiz({ faixa = 'branca', dor = null, tema = null, onSair
             <div className="valida atencao" style={{ marginTop: 14 }}>
               <Lightbulb size={15} className="valida-ico" style={{ color: 'var(--roar)' }} />
               <p className="micro muted" style={{ lineHeight: 1.65 }}>
-                Errar e entender o porquê vale ponto aqui. Essa pergunta volta amanhã pra ver se pegou.
+                {noTeto ? 'Leia o porquê com calma.' : 'Errar e entender o porquê vale ponto aqui.'} Essa pergunta volta amanhã pra ver se pegou.
               </p>
             </div>
           )}

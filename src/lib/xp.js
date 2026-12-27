@@ -1,5 +1,6 @@
 import { db } from '../db/db';
 import { hoje, dataLocal } from './utils';
+import { ajusteDe } from './ajustes';
 
 /* ============================================================
    XP E RANKING
@@ -106,6 +107,7 @@ export const EVENTOS = {
     nome: 'Revisão no prazo',
     xp: 5,
     tetoDia: 12,
+    antigo: true, // nada no app dá este ponto
     desc: 'Repetição espaçada.',
   },
   consistencia: {
@@ -122,10 +124,22 @@ export const EVENTOS = {
 
    Sem isto, dava pra liderar o ranking assistindo vídeo a
    semana inteira sem pisar no tatame. O estudo tem um limite
-   semanal, e o limite é menor do que uma semana modesta de
-   treino, porque é o tatame que faz você melhorar.
+   semanal, menor que o mínimo pra subir de qualquer divisão
+   (lib/liga, MINIMO_PRA_SUBIR), porque é o tatame que faz você
+   melhorar. O número vem do painel, o mesmo que o servidor usa.
    ============================================================ */
-export const TETO_ESTUDO_SEMANA = 140;
+export const tetoEstudoSemana = () => ajusteDe('teto_estudo_semana');
+
+/* mais este ponto de estudo passaria do limite da semana? */
+export async function estudoNoTeto(evento, data = hoje()) {
+  const e = EVENTOS[evento];
+  if (e?.familia !== 'estudo') return false;
+  const daSemana = await db.pontos.where('semana').equals(semanaDe(data)).toArray();
+  const jaEstudou = daSemana
+    .filter((x) => EVENTOS[x.evento]?.familia === 'estudo')
+    .reduce((a, x) => a + (x.xp || 0), 0);
+  return jaEstudou + e.xp > tetoEstudoSemana();
+}
 
 /* ---------- chaves de período ---------- */
 export function semanaDe(data = hoje()) {
@@ -186,14 +200,7 @@ async function gravarPonto(evento, e, refId, data, detalhe) {
   if (usados >= e.tetoDia) return null;
 
   /* teto semanal do estudo: vídeo não substitui tatame */
-  if (e.familia === 'estudo') {
-    const sem = semanaDe(data);
-    const daSemana = await db.pontos.where('semana').equals(sem).toArray();
-    const jaEstudou = daSemana
-      .filter((x) => EVENTOS[x.evento]?.familia === 'estudo')
-      .reduce((a, x) => a + (x.xp || 0), 0);
-    if (jaEstudou + e.xp > TETO_ESTUDO_SEMANA) return null;
-  }
+  if (await estudoNoTeto(evento, data)) return null;
 
   const linha = {
     evento,
@@ -212,8 +219,9 @@ async function gravarPonto(evento, e, refId, data, detalhe) {
 
 
 /* ---------- o bônus de consistência ---------- */
-export async function checarConsistencia(sessions) {
-  const sem = semanaDe();
+/* data: a do treino. O de domingo registrado na segunda vale na semana dele */
+export async function checarConsistencia(sessions, data = hoje()) {
+  const sem = semanaDe(data);
   const desta = sessions.filter((s) => semanaDe(s.data) === sem).length;
   if (!desta) return null;
 
@@ -231,6 +239,72 @@ export async function checarConsistencia(sessions) {
   const media = semanas.reduce((a, b) => a + b, 0) / semanas.length;
   if (desta < Math.floor(media)) return null;
 
-  return darXp('consistencia', { refId: `consistencia:${sem}`, detalhe: `${desta} treinos, média ${media.toFixed(1)}` });
+  return darXp('consistencia', { refId: `consistencia:${sem}`, data, detalhe: `${desta} treinos, média ${media.toFixed(1)}` });
 }
 
+/* ============================================================
+   OS PONTOS DE UM TREINO
+
+   Devolve o que entrou e o que faltou preencher, pra tela contar
+   pra pessoa. Só fala do que falta quando o limite do dia ainda
+   deixa ganhar.
+   ============================================================ */
+export async function premiarTreino({ s, id, rolas, sessions, competicao = false }) {
+  const ganhos = [];
+  const faltas = [];
+  /* o ponto entra na data do treino, não na de hoje: o treino de
+     segunda registrado na quarta conta na semana em que aconteceu
+     (a liga só aceita enquanto aquela semana está aberta) */
+  const data = s.data && s.data <= hoje() ? s.data : hoje();
+  const livres = async (evento) => {
+    const doDia = await db.pontos.where('data').equals(data).toArray();
+    return EVENTOS[evento].tetoDia - doDia.filter((x) => x.evento === evento).length;
+  };
+
+  /* Reflexão escrita vale mais, porque é ela que transforma registro
+     em aprendizado. */
+  const temReflexao = String(s.nota || '').trim().length >= 15
+    || rolas.some((r) => String(r.notas || '').trim().length >= 15);
+  if (temReflexao) {
+    const p = await darXp('treino', { refId: `treino:${id}`, data, detalhe: s.data });
+    if (p) ganhos.push({ texto: 'Treino com anotação', xp: p.xp });
+  } else if (await livres('treino') > 0) {
+    faltas.push({ texto: 'Escreva uma frase sobre o treino', xp: EVENTOS.treino.xp });
+  }
+
+  /* competir vale um bônus, uma vez por dia */
+  if (competicao) {
+    const p = await darXp('competicao', { refId: `competicao:${id}`, data, detalhe: s.competicao?.evento || s.data });
+    if (p) ganhos.push({ texto: 'Competiu', xp: p.xp });
+  }
+
+  /* drill não dá ponto de rola: sem resistência não é luta */
+  const [um, varios] = competicao ? ['luta', 'lutas'] : ['rola', 'rolas'];
+  const quantos = (n) => `${n} ${n === 1 ? um : varios}`;
+  let completos = 0, xpRolas = 0, semParceiro = 0, semLance = 0;
+  for (const [i, r] of (s.tipo === 'drill' ? [] : rolas.entries())) {
+    const temLance = [r.ptsMeus, r.ptsDele, r.subsAplicadas, r.subsSofridas].some((l) => l?.length);
+    /* na competição o adversário vem pelo nome, não pelo cadastro, e
+       luta em branco é rascunho: não foi gravada, então não falta nada nela */
+    if (!r.partnerId && !(competicao && String(r.adversario || '').trim())) {
+      if (temLance || !competicao) semParceiro++;
+      continue;
+    }
+    if (!temLance) { semLance++; continue; }
+    const p = await darXp('rola', { refId: `rola:${id}:${i}`, data, detalhe: s.data });
+    if (p) { completos++; xpRolas += p.xp; }
+  }
+  if (completos) ganhos.push({ texto: `${quantos(completos)} com dados completos`, xp: xpRolas });
+  let vagas = Math.max(0, await livres('rola'));
+  for (const [n, falta] of [[semParceiro, competicao ? 'sem adversário' : 'sem parceiro'], [semLance, 'sem ponto nem finalização']]) {
+    const k = Math.min(n, vagas);
+    if (!k) continue;
+    vagas -= k;
+    faltas.push({ texto: `${quantos(k)} ${falta}`, xp: k * EVENTOS.rola.xp });
+  }
+
+  const c = await checarConsistencia([...sessions.filter((x) => x.id !== id), { ...s, id, data }], data);
+  if (c) ganhos.push({ texto: 'Ritmo mantido na semana', xp: c.xp });
+
+  return { total: ganhos.reduce((a, g) => a + g.xp, 0), ganhos, faltas };
+}

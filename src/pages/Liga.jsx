@@ -11,7 +11,7 @@ import Guia, { Passos, Linha } from '../components/Guia';
 import Liga from '../components/Liga';
 import RankingOfensivas from '../components/RankingOfensivas';
 import ListaResumida from '../components/ListaResumida';
-import { EVENTOS } from '../lib/xp';
+import { EVENTOS, tetoEstudoSemana } from '../lib/xp';
 import { ajusteDe } from '../lib/ajustes';
 import { DIVISOES_LIGA, MINIMO_PRA_SUBIR, MINIMO_DO_GRUPO, nomeDivisao } from '../lib/liga';
 import { MAX_ESCUDOS, SEMANAS_POR_ESCUDO } from '../lib/ofensivaSemanal';
@@ -88,6 +88,10 @@ export default function LigaPagina() {
           <div>
             <div className="eyebrow">o que entrou por último</div>
             <h2 className="h-sec">Últimos pontos</h2>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div className="micro muted">seu total</div>
+            <div className="num" style={{ fontWeight: 800 }}>{pontos.reduce((a, p) => a + (p.xp || 0), 0).toLocaleString('pt-BR')} pts</div>
           </div>
         </div>
         {/* 5 na tela; a folha tem todos, agrupados pelo dia do ponto */}
@@ -201,7 +205,7 @@ function ComoFunciona({ aberto, onClose }) {
                     return <Linha key={de} nome={`${nomeDivisao(de)} → ${nomeDivisao(pra)}`} valor={`${min} pts`} />;
                   })}
                 </div>
-                <p>Uma semana cheia (3 treinos com rolas, 2 aulas e o quiz) rende uns 260 pontos. Terminou em 1º sem o mínimo? Você fica na divisão, e a Liga mostra quanto faltou.</p>
+                <p>Uma semana cheia (3 treinos com rolas, 2 aulas e o quiz) rende uns 250 pontos. Terminou em 1º sem o mínimo? Você fica na divisão, e a Liga mostra quanto faltou.</p>
               </>
             ),
           },
@@ -230,18 +234,18 @@ function ComoFunciona({ aberto, onClose }) {
             ),
           },
           {
-            id: 'semana', icone: CalendarCheck, titulo: 'O que uma semana cheia rende', resumo: 'Uns 260 pontos, e o treino pesa mais',
+            id: 'semana', icone: CalendarCheck, titulo: 'O que uma semana cheia rende', resumo: 'Uns 250 pontos, e o treino pesa mais',
             conteudo: (
               <>
                 <div className="col" style={{ gap: 6 }}>
                   {[
                     ['3 treinos com reflexão', 60], ['9 rolas com dados completos', 108], ['2 aulas completas', 30],
-                    ['6 aulas rápidas', 6], ['3 perguntas do quiz', 30], ['Bônus de ritmo', 25],
+                    ['6 aulas rápidas', 6], ['2 acertos no quiz', 20], ['Bônus de ritmo', 25],
                   ].map(([o, q]) => <Linha key={o} nome={o} valor={`+${q}`} />)}
-                  <Linha nome="A semana toda" valor="259" tom="jade" />
+                  <Linha nome="A semana toda" valor="249" tom="jade" />
                 </div>
                 <p>Quem treina duas vezes por semana não fica pra trás: o bônus de ritmo compara você com a sua própria média, e o grupo junta gente de ritmo parecido.</p>
-                <p>Estudar rende no máximo 140 pontos por semana. Assistir vídeo a semana inteira nunca vale mais que ir treinar.</p>
+                <p>Estudar rende no máximo {tetoEstudoSemana()} pontos por semana: só com vídeo e quiz ninguém sobe de divisão.</p>
               </>
             ),
           },

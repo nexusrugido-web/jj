@@ -267,8 +267,8 @@ export async function usadoHoje(tipo) {
       return (await abertosHoje(tipo)).size;
     }
     if (tipo === 'quiz') {
-      const p = await db.pontos.where('data').equals(d).toArray();
-      return p.filter((x) => x.evento === 'quizAcerto' || x.evento === 'quizErro').length;
+      /* a resposta, não o ponto: no teto de estudo da semana o ponto não nasce */
+      return db.quizRespostas.where('data').equals(d).count();
     }
   } catch { /* banco fechado, não trava a tela */ }
   return 0;

@@ -262,7 +262,7 @@ export function trechoValido(de, para, velocidade = 1) {
    ============================================================ */
 export async function registrarAulaVista(aula, segundos = 0) {
   const { db } = await import('../db/db');
-  const { darXp } = await import('./xp');
+  const { darXp, estudoNoTeto } = await import('./xp');
   const hoje = diaDeHoje();
 
   /* só número entra. Quem chamar errado não estraga o registro */
@@ -297,27 +297,28 @@ export async function registrarAulaVista(aula, segundos = 0) {
     return vista;
   });
 
+  const evento = aula.k === 'aula' ? 'aula' : 'short';
+  const noTeto = await estudoNoTeto(evento);
+
   if (ja) {
     /* Rever vale o mesmo que ver pela primeira vez: quem volta num
        assunto quer dominar ele, e assiste até o fim do mesmo jeito.
        O ranking não vira competição de play porque rever divide o
        teto do dia (e o da semana) com as aulas novas, e o mesmo
        vídeo só paga uma vez por dia. */
-    const evento = aula.k === 'aula' ? 'aula' : 'short';
-
     const p = await darXp(evento, {
       refId: `rever:${aula.id}:${hoje}`,
       detalhe: aula.t,
     });
-    return { xp: p?.xp || 0, revisao: true };
+    return { xp: p?.xp || 0, revisao: true, noTeto };
   }
 
-  const p = await darXp(aula.k === 'aula' ? 'aula' : 'short', {
+  const p = await darXp(evento, {
     refId: `aula:${aula.id}:${hoje.slice(0, 4)}`,
     detalhe: aula.t,
   });
 
-  return { xp: p?.xp || 0, revisao: false };
+  return { xp: p?.xp || 0, revisao: false, noTeto };
 }
 
 /* ============================================================

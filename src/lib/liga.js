@@ -243,7 +243,7 @@ export function corteDoGrupo(n, corte = 3) {
 
 /* pra subir, além de terminar na frente, uma semana de verdade: o
    mínimo cresce com a divisão (o mesmo do servidor, minimo_pra_subir).
-   Uma semana cheia rende uns 260 pontos. */
+   Uma semana cheia rende uns 250 pontos. */
 export const MINIMO_PRA_SUBIR = { branca: 80, azul: 120, roxa: 170, marrom: 220 };
 export const minimoPraSubir = (div) => MINIMO_PRA_SUBIR[div] ?? null;
 

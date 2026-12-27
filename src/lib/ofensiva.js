@@ -34,7 +34,7 @@ import { hoje, diasEntre, addDias } from './utils';
 
    É de propósito que o sofá consiga manter ofensiva. A ofensiva
    mede presença, não evolução. Quem só assiste vídeo nunca vai
-   ganhar a liga, porque lá o estudo tem teto (TETO_ESTUDO_SEMANA
+   ganhar a liga, porque lá o estudo tem teto (tetoEstudoSemana
    em xp.js). São réguas diferentes, e cada uma mede o que diz
    medir.
 

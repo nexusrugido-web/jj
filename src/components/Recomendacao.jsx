@@ -130,7 +130,7 @@ export default function Recomendacao({ rec, faixa = 'branca', vistas = [], onFei
           onConcluir={async (aula, segundos) => {
             const r = await registrarAulaVista(aula, segundos);
             setTocando(null);
-            toast(r.xp ? `Aula vista, +${r.xp} pontos` : 'Aula vista');
+            toast(r.xp ? `Aula vista, +${r.xp} pontos` : r.noTeto ? 'Aula vista. O estudo já deu os pontos desta semana' : 'Aula vista');
             /* terminou a aula da sugestão: ela sai da lista */
             await concluiu('assistiu');
           }}
