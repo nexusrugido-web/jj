@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useSyncExternalStore } from 'react';
 import {
   Flame, Clock, Swords, Target, ArrowRight, Plus, Award, Trophy, Sparkles, Loader, ShieldCheck,
   HeartPulse, Check, BarChart3, ChevronRight, ChevronDown,
@@ -40,8 +40,18 @@ import { Convite, Vitrine } from '../components/Plano';
 import { supabase } from '../lib/supabase';
 import AulaQueDestrava, { exclusivaPara } from '../components/AulaQueDestrava';
 import { pedidoDaRec } from '../lib/necessidades';
+import { estadoDeAtivacao } from '../lib/retencao';
+
+/* a mesma medida do .painel-cols no app.css */
+const TELA_LARGA = '(min-width: 1200px)';
+const ouvirLargura = (avisar) => {
+  const mq = window.matchMedia(TELA_LARGA);
+  mq.addEventListener('change', avisar);
+  return () => mq.removeEventListener('change', avisar);
+};
 
 export default function Painel() {
+  const largo = useSyncExternalStore(ouvirLargura, () => window.matchMedia(TELA_LARGA).matches);
   const [ajudaTec, setAjudaTec] = useState(false);
   /* o Ver mais aberto fica lembrado no aparelho */
   const [verMais, setVerMais] = useState(() => { try { return localStorage.getItem('painelVerMais') === '1'; } catch { return false; } });
@@ -157,6 +167,8 @@ export default function Painel() {
     () => treinoDeHoje({ sessions, esteira, buracos, jogo, metaSemanal: settings.metaSemanal, repertorio, positions }),
     [sessions, esteira, buracos, jogo, settings.metaSemanal, repertorio, positions]
   );
+  const comecando = !estadoDeAtivacao(sessions, rolls, esteira).ativado;
+  const destaquesNaEsquerda = comecando || (!graficosLivres && !!hojeNoTatame?.mostrar);
   /* no grátis, uma vitrine por tela, a mais certeira: a aula que
      destrava o que te pega; sem ela, o resto do treino de hoje; depois
      as recomendações; por último os gráficos. As outras não aparecem */
@@ -178,8 +190,104 @@ export default function Painel() {
 
   const semDados = sessions.length === 0;
 
+  /* no computador estes blocos sobem pro alto e preenchem as duas
+     colunas; no celular continuam dentro do Ver mais */
+  const destaques = <Destaques resumo={r} onVerTudo={() => irPara('analise')} />;
+  const ritmo = (
+      <SemanaDoRitmo
+        semana={semana}
+        metaFreq={(goals || []).find((g) => g.tipo === 'frequencia' && g.origem !== 'sugerida' && g.status === 'ativa')}
+        porSemana={Number(settings.metaSemanal) || 0}
+        ultimoTreino={r.streak.ultimo}
+        salvarSettings={salvarSettings}
+        irPara={irPara}
+        resumo={recap.subiram.length > 0 && (
+          <>
+            {/* grau é habilidade, ponto é esforço: nunca na mesma linha */}
+            {(
+              <div className="row wrap" style={{ gap: 6 }}>
+                {recap.subiram.map((t) => (
+                  <Chip key={t.nome} tone="jade">{t.nome} subiu de grau</Chip>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+        chips={
+          <>
+            {naGame > 0 && <Chip tone="jade">{naGame} no jogo</Chip>}
+            {aprendendo > 0 && <Chip tone="warn">{aprendendo} aprendendo</Chip>}
+            {paraRevisar.length > 0 && <Chip tone="blood">{paraRevisar.length} pra revisar</Chip>}
+          </>
+        }
+      />
+  );
+  const presenca = graficosLivres && dash.heat !== false && (
+        <Card style={{ marginBottom: 14 }}>
+          <div className="card-head">
+            <div>
+              <div className="eyebrow">toque num dia pra ver o treino</div>
+              <h2 className="h-sec">Presença no tatame</h2>
+            </div>
+            <span className="micro muted">escolha o mês nas setas</span>
+          </div>
+          <Calendario
+            modo="mes"
+            sessions={sessions} rolls={rolls} partners={partners} gradings={gradings}
+            aoAbrirTreino={(ses) => irPara('treinos', { abrir: ses.id })}
+            aoVerTudo={() => irPara('analise')}
+          />
+        </Card>
+  );
+  const metas = dash.metas !== false && (
+        <Card style={{ marginBottom: 14 }}>
+          <div className="card-head">
+            <div>
+              <div className="eyebrow">tudo que você assumiu</div>
+              <h2 className="h-sec">Suas metas</h2>
+            </div>
+            <button className="btn ghost xs" onClick={() => irPara('metas')}>ver todas <ArrowRight size={12} /></button>
+          </div>
+
+          {metasAtivas.length === 0 && !horasNoAno ? (
+            <>
+              <p className="tiny muted" style={{ lineHeight: 1.65 }}>
+                Nenhuma meta assumida ainda. Meta de frequência funciona melhor que meta de resultado no
+                começo, porque depende só de você aparecer.
+              </p>
+              <Btn size="sm" variant="ghost" onClick={() => irPara('metas')} style={{ marginTop: 11 }}>
+                Criar uma meta
+              </Btn>
+            </>
+          ) : (
+            <div className="col" style={{ gap: 14 }}>
+              {/* a de horas no ano, desenhada como as outras */}
+              {horasNoAno && <LinhaDeMeta titulo={horasNoAno.titulo} p={horasNoAno} />}
+              {metasAtivas.slice(0, 3).map((g) => <LinhaDeMeta key={g.id} titulo={tituloDaMeta(g)} p={g.p} />)}
+            </div>
+          )}
+        </Card>
+      );
+  const evolucao = graficosLivres && (
+      <Card style={{ marginBottom: 14 }}>
+        <div className="card-head">
+          <div>
+            <div className="eyebrow">conquistas por rola</div>
+            <h2 className="h-sec">Evolução</h2>
+          </div>
+          <button className="btn ghost xs" onClick={() => irPara('analise')}>ver tudo <ArrowRight size={12} /></button>
+        </div>
+        {/* no Painel, a régua que sobe mesmo quando você perde: lances
+            conquistados por rola. O resto fica no ver tudo */}
+        <GraficoEvolucao
+          compacto periodoInicial="3m" metricaInicial="conquistas"
+          sessions={sessions} rolls={rolls} partners={partners} gradings={gradings}
+        />
+      </Card>
+  );
+
   return (
-    <div className="page">
+    <div className="page painel">
       <div className="page-head">
         <div>
           <div className="eyebrow">
@@ -225,6 +333,8 @@ export default function Painel() {
         </Card>
       )}
 
+      <div className="painel-cols">
+      <div>
       {/* ---- o placar: um cartão, os números que importam ----
           a ofensiva acompanha as semanas com treino */}
       <Card className="painel-placar" style={{ marginBottom: 14 }}>
@@ -295,40 +405,20 @@ export default function Painel() {
         );
       })()}
 
+      {/* quem está em cada coluna é escolhido pra as duas acabarem perto:
+          os gráficos só entram depois dos Primeiros passos */}
+      {largo && (semDados ? metas : ritmo)}
+      {largo && !semDados && destaquesNaEsquerda && destaques}
+      {largo && !comecando && evolucao}
+      </div>
+
+      <div>
       <PrimeirosPassos sessions={sessions} rolls={rolls} tecnicas={esteira} irPara={irPara} />
       <AvisoDeVolta sessions={sessions} irPara={irPara} />
 
       <TreinoDeHoje hoje={hojeNoTatame} acesso={acesso} comVitrine={vitrine === 'treinoHoje'} />
       {/* ---- metas, num bloco só e logo no alto ---- */}
-      {dash.metas !== false && (
-        <Card style={{ marginBottom: 14 }}>
-          <div className="card-head">
-            <div>
-              <div className="eyebrow">tudo que você assumiu</div>
-              <h2 className="h-sec">Suas metas</h2>
-            </div>
-            <button className="btn ghost xs" onClick={() => irPara('metas')}>ver todas <ArrowRight size={12} /></button>
-          </div>
-
-          {metasAtivas.length === 0 && !horasNoAno ? (
-            <>
-              <p className="tiny muted" style={{ lineHeight: 1.65 }}>
-                Nenhuma meta assumida ainda. Meta de frequência funciona melhor que meta de resultado no
-                começo, porque depende só de você aparecer.
-              </p>
-              <Btn size="sm" variant="ghost" onClick={() => irPara('metas')} style={{ marginTop: 11 }}>
-                Criar uma meta
-              </Btn>
-            </>
-          ) : (
-            <div className="col" style={{ gap: 14 }}>
-              {/* a de horas no ano, desenhada como as outras */}
-              {horasNoAno && <LinhaDeMeta titulo={horasNoAno.titulo} p={horasNoAno} />}
-              {metasAtivas.slice(0, 3).map((g) => <LinhaDeMeta key={g.id} titulo={tituloDaMeta(g)} p={g.p} />)}
-            </div>
-          )}
-        </Card>
-      )}
+      {!(largo && semDados) && metas}
 
       {convidarPraLiga && jaNaLiga === false && (
         <Card className="accent" style={{ marginBottom: 14 }}>
@@ -363,44 +453,22 @@ export default function Painel() {
         </div>
       )}
 
+      {largo && !destaquesNaEsquerda && destaques}
+      {largo && !comecando && presenca}
+      </div>
+      </div>
+
       {/* a home fica com o que importa hoje: conquistas e ofensiva no
           placar, o que fazer hoje e as metas. O resto mora no Ver mais */}
       <button className="btn ghost ver-mais-painel" onClick={() => mudarVerMais(!verMais)} aria-expanded={verMais}>
         {verMais ? 'Mostrar menos' : 'Ver mais do seu treino'} <ChevronDown size={15} style={{ transform: verMais ? 'rotate(180deg)' : 'none' }} />
       </button>
       {verMais && (<>
-      <Destaques resumo={r} onVerTudo={() => irPara('analise')} />
+      {!largo && destaques}
 
       <RelatorioDoMes techniques={techniques} categories={categories} positions={positions} sessions={sessions} rolls={rolls} esteira={esteira} faixa={settings.faixa} acesso={acesso} />
 
-      {/* ---- o ritmo da semana ---- */}
-      <SemanaDoRitmo
-        semana={semana}
-        metaFreq={(goals || []).find((g) => g.tipo === 'frequencia' && g.origem !== 'sugerida' && g.status === 'ativa')}
-        porSemana={Number(settings.metaSemanal) || 0}
-        ultimoTreino={r.streak.ultimo}
-        salvarSettings={salvarSettings}
-        irPara={irPara}
-        resumo={recap.subiram.length > 0 && (
-          <>
-            {/* grau é habilidade, ponto é esforço: nunca na mesma linha */}
-            {(
-              <div className="row wrap" style={{ gap: 6 }}>
-                {recap.subiram.map((t) => (
-                  <Chip key={t.nome} tone="jade">{t.nome} subiu de grau</Chip>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-        chips={
-          <>
-            {naGame > 0 && <Chip tone="jade">{naGame} no jogo</Chip>}
-            {aprendendo > 0 && <Chip tone="warn">{aprendendo} aprendendo</Chip>}
-            {paraRevisar.length > 0 && <Chip tone="blood">{paraRevisar.length} pra revisar</Chip>}
-          </>
-        }
-      />
+      {!largo && ritmo}
 
       {/* ---- convite pro teste de estilo ---- */}
       {!settings.estiloDeclarado && !settings.quizDispensado && !jogo.estilo && sessions.length > 0 && (
@@ -519,40 +587,9 @@ export default function Painel() {
         </div>
       </div>
 
-      {/* ---- heatmap ---- */}
-      {dash.heat !== false && (
-        <Card style={{ marginBottom: 14 }}>
-          <div className="card-head">
-            <div>
-              <div className="eyebrow">toque num dia pra ver o treino</div>
-              <h2 className="h-sec">Presença no tatame</h2>
-            </div>
-            <span className="micro muted">escolha o mês nas setas</span>
-          </div>
-          <Calendario
-            modo="mes"
-            sessions={sessions} rolls={rolls} partners={partners} gradings={gradings}
-            aoAbrirTreino={(ses) => irPara('treinos', { abrir: ses.id })}
-            aoVerTudo={() => irPara('analise')}
-          />
-        </Card>
-      )}
+      {(!largo || comecando) && presenca}
 
-      <Card>
-        <div className="card-head">
-          <div>
-            <div className="eyebrow">conquistas por rola</div>
-            <h2 className="h-sec">Evolução</h2>
-          </div>
-          <button className="btn ghost xs" onClick={() => irPara('analise')}>ver tudo <ArrowRight size={12} /></button>
-        </div>
-        {/* no Painel, a régua que sobe mesmo quando você perde: lances
-            conquistados por rola. O resto fica no ver tudo */}
-        <GraficoEvolucao
-          compacto periodoInicial="3m" metricaInicial="conquistas"
-          sessions={sessions} rolls={rolls} partners={partners} gradings={gradings}
-        />
-      </Card>
+      {(!largo || comecando) && evolucao}
       </>) : !semDados && vitrine === 'graficos' && (
         /* no grátis os gráficos viram uma vitrine só, com a evolução real borrada */
         <Vitrine

@@ -69,7 +69,6 @@ export default function Layout({ rota, irPara, settings, badges = {}, sync, onIn
           <span className="brand-mark" />
           <div>
             <div className="brand-name">Neuro Jitsu</div>
-            <div className="brand-sub">jiu-jitsu</div>
           </div>
         </button>
 

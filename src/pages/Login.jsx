@@ -190,7 +190,6 @@ function Marca() {
       <span className="brand-mark" />
       <div>
         <div className="brand-name">Neuro Jitsu</div>
-        <div className="brand-sub">jiu-jitsu</div>
       </div>
     </div>
   );
