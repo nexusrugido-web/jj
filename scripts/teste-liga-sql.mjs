@@ -64,6 +64,17 @@ for (let n = 1; n <= 40; n++) {
 }
 ok('de 3 a 40 pessoas: todo grupo tem de 3 a 6, e cada pessoa está em um só', !ruins.length, ruins.slice(0, 3));
 
+/* ---------- 400 pessoas, em 4 divisões, na segunda semana ---------- */
+await limpar();
+const DIVS = ['branca', 'azul', 'roxa', 'marrom'];
+let pior = 0;
+for (let n = 1; n <= 400; n++) { await pessoa(n, DIVS[n % 4]); await entra(n, '2026-12-14'); }
+for (let n = 1; n <= 400; n++) { const t = performance.now(); await entra(n); pior = Math.max(pior, performance.now() - t); }
+const cheia = await grupos();
+ok('400 pessoas: todas entram, cada uma num grupo só, de 3 a 6', cheia.reduce((x, y) => x + y.n, 0) === 400 && cheia.every((x) => x.n >= 3 && x.n <= 6), cheia.filter((x) => x.n < 3 || x.n > 6));
+ok('e ninguém corre com outra divisão', cheia.every((x) => x.divs.length === 1), cheia.filter((x) => x.divs.length > 1).slice(0, 3));
+ok('entrar na liga cheia leva menos de 1 segundo', pior < 1000, pior);
+
 /* ---------- divisão com bastante gente corre separada ---------- */
 await limpar();
 for (let n = 1; n <= 24; n++) { await pessoa(n, n % 2 ? 'branca' : 'preta'); await entra(n, '2026-12-14'); }
