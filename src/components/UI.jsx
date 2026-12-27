@@ -52,6 +52,18 @@ export function Btn({ children, variant = '', size = '', icon: Icon, className =
   );
 }
 
+/* o segundo toque do toque duplo não vale: ele repetia o registro ou
+   caía no botão que apareceu no lugar */
+export function useUmToque(ms = 600) {
+  const ultimo = React.useRef(0);
+  return () => {
+    const agora = Date.now();
+    if (agora - ultimo.current < ms) return false;
+    ultimo.current = agora;
+    return true;
+  };
+}
+
 export function Field({ label, children, hint }) {
   return (
     <label className="field">

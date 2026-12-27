@@ -103,5 +103,10 @@ await consertarAulasVistas();
 ok('registro antigo com objeto vira a duracao da aula', (await db.aulasVistas.where('videoId').equals('x1').first()).segundosVistos, 420);
 ok('registro certo nao e mexido', (await db.aulasVistas.where('videoId').equals('x2').first()).segundosVistos, 250);
 
+/* "Estudar sobre isso", da lesão, abre o primeiro tema: ele tem que existir */
+const { ESTUDO_POR_REGIAO } = await import('../src/lib/lesao.js');
+const { TEMAS_AULA } = await import('../src/db/aulas.js');
+ok('lesao abre um tema que existe', Object.values(ESTUDO_POR_REGIAO).map((g) => g.busque[0]).filter((t) => !TEMAS_AULA.some((x) => x.id === t)), []);
+
 console.log(falhas ? `\n${falhas} falha(s)` : '\ntudo certo');
 process.exit(falhas ? 1 : 0);

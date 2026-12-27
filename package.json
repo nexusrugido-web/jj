@@ -16,6 +16,7 @@
     "lint:chunks": "node scripts/chunks.mjs",
     "teste:aprendizado": "node scripts/teste-aprendizado.mjs",
     "teste:erros": "node scripts/teste-erros.mjs",
+    "teste:compra-visual": "node scripts/teste-compra-visual.mjs",
     "teste:rede": "node scripts/teste-rede.mjs",
     "teste:conta": "node scripts/teste-conta.mjs",
     "teste:sync-perda": "node scripts/teste-sync-perda.mjs",

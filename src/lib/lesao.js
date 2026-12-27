@@ -117,12 +117,12 @@ export const ESTUDO_POR_REGIAO = {
   },
   Ombro: {
     porque: 'Ombro machuca em kimura, americana e omoplata, quase sempre por reagir tarde demais.',
-    busque: ['articular', 'defesa', 'finalizacao'],
+    busque: ['defesa', 'articular', 'finalizacao'],
     evitar: 'Bater cedo não é fraqueza. Ombro não avisa duas vezes.',
   },
   Cotovelo: {
     porque: 'Cotovelo vai embora na chave de braço, e normalmente porque a pessoa tentou aguentar um pouco mais.',
-    busque: ['articular', 'defesa'],
+    busque: ['defesa', 'articular'],
     evitar: 'Aprender a defender cedo vale mais que aprender a escapar tarde.',
   },
   Costas: {
@@ -147,7 +147,7 @@ export const ESTUDO_POR_REGIAO = {
   },
   Pé: {
     porque: 'Pé e tornozelo sofrem em chave de pé e em guarda onde o pé fica preso.',
-    busque: ['botinha', 'perna', 'defesa'],
+    busque: ['defesa', 'botinha', 'perna'],
     evitar: 'Saber reconhecer quando a chave de pé está entrando vale mais que qualquer defesa.',
   },
 };

@@ -31,13 +31,18 @@ const EXPERIMENTA = [
 ];
 
 const lido = (k) => { try { return !!localStorage.getItem(k); } catch { return true; } };
+/* a hora do toque em Assinar fica no aparelho: o celular pode fechar o
+   app enquanto a pessoa paga, e na volta ele continua conferindo */
+const ASSINANDO = 'assinando:em';
+const assinandoEm = () => { try { return Number(localStorage.getItem(ASSINANDO)) || 0; } catch { return 0; } };
 const gravar = (k) => { try { localStorage.setItem(k, '1'); } catch { /* sem armazenamento, pede de novo */ } };
 
 export default function PremiumNoApp() {
   const { acesso, sessao, sessions, recarregarAcesso, ligada, verComo } = useApp();
   const [oferta, setOferta] = useState(null);
   const [festa, setFesta] = useState(null);
-  const assinando = useRef(0);
+  const assinando = useRef(null);
+  if (assinando.current === null) assinando.current = assinandoEm();
   const recarregar = useRef(recarregarAcesso);
   recarregar.current = recarregarAcesso;
 
@@ -72,6 +77,7 @@ export default function PremiumNoApp() {
       setFesta(acesso.status === 'presente' ? 'presente' : 'liberou');
       if (acesso.status !== 'presente') marcarFunil('liberou');
       assinando.current = 0;
+      try { localStorage.removeItem(ASSINANDO); } catch { /* sem armazenamento */ }
     }
   }, [acesso?.premium, acesso?.status, verComo]);
 
@@ -103,7 +109,11 @@ export default function PremiumNoApp() {
         {oferta && (
           <OfertaPremium
             recurso={oferta.recurso}
-            onAssinar={() => { assinando.current = Date.now(); setOferta(null); }}
+            onAssinar={() => {
+              assinando.current = Date.now();
+              try { localStorage.setItem(ASSINANDO, String(assinando.current)); } catch { /* sem armazenamento */ }
+              setOferta(null);
+            }}
           />
         )}
       </Sheet>

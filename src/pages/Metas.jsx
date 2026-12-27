@@ -8,7 +8,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { useApp } from '../contexto';
 import {
-  Card, Btn, Field, Input, NumeroInput, Textarea, Select, Sheet, Chip, Empty, Confirmar, useToast,
+  Card, Btn, Field, Input, NumeroInput, Textarea, Select, Sheet, Chip, Empty, Confirmar, useToast, useUmToque,
   Bar, Seg, Diamante, EscolherData,
 } from '../components/UI';
 import { SeletorTecnica } from '../components/SeletorTecnica';
@@ -46,6 +46,7 @@ const vazia = () => ({
 export default function Metas() {
   const { goals, sessions, rolls, partners, techniques, gradings, categories, positions, settings, salvarSettings, irPara, acesso } = useApp();
   const toast = useToast();
+  const umToque = useUmToque();
   const [edit, setEdit] = useState(null);
   const [calculadora, setCalculadora] = useState(false);
   const [campeonato, setCampeonato] = useState(null);
@@ -103,6 +104,7 @@ export default function Metas() {
     const g = { ...base };
     /* sem técnica, abre a lista pra escolher em vez de só reclamar */
     if ((g.tipo === 'tecnica' || g.tipo === 'defesa') && !String(g.alvo || '').trim()) { salvarAoEscolher.current = true; setSeletorAberto(true); return; }
+    if (!umToque()) return;
     /* a meta que estava sem técnica ganha o nome do alvo ("Parar de ser
        pego na Americana") em vez de continuar com o título genérico */
     const antes = g.id ? goals.find((x) => x.id === g.id) : null;
@@ -125,6 +127,7 @@ export default function Metas() {
   }
 
   async function confirmarSugestao(s) {
+    if (!umToque()) return;
     if (!livre && ativas.length >= LIMITES.metasAtivas) return setConvite(true);
     await db.goals.add(comUid({
       ...vazia(),
@@ -139,6 +142,7 @@ export default function Metas() {
   }
 
   async function dispensarSugestao(s) {
+    if (!umToque()) return;
     const chave = `${s.tipo}:${s.alvo}`;
     await salvarSettings({ sugestoesDispensadas: [...(settings.sugestoesDispensadas || []), chave] });
   }

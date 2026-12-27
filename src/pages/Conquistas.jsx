@@ -7,7 +7,7 @@ import { useApp } from '../contexto';
 import { db } from '../db/db';
 import { FAIXAS } from '../db/seed';
 import {
-  Card, Btn, Field, Textarea, Select, Sheet, Empty, useToast, Stat, BeltTag, Stepper,
+  Card, Btn, Field, Textarea, Select, Sheet, Empty, useToast, useUmToque, Stat, BeltTag, Stepper,
   Confirmar, EscolherData,
 } from '../components/UI';
 import AcademiaProfessor from '../components/AcademiaProfessor';
@@ -61,6 +61,7 @@ function figuraDaGraduacao(g, sessions, desde) {
 export default function Conquistas() {
   const { sessions, rolls, partners, techniques, settings, salvarSettings, irPara } = useApp();
   const toast = useToast();
+  const umToque = useUmToque();
   const marcos = useLiveQuery(() => db.milestones.orderBy('data').reverse().toArray(), [], []) || [];
   const graduacoes = useLiveQuery(() => db.gradings.orderBy('data').reverse().toArray(), [], []) || [];
   const [registrar, setRegistrar] = useState(null);
@@ -94,6 +95,7 @@ export default function Conquistas() {
   }, [desde, sessions, rolls]);
 
   async function salvarGraduacao() {
+    if (!umToque()) return;
     const { atualizaPerfil, ...g } = registrar;
     const idadeNaData = idadeDe(settings.anoNascimento, new Date(`${g.data}T12:00:00`));
     if (!faixaValidaNaIdade(g.faixa, idadeNaData)) return toast('Essa faixa não corresponde à idade na data da graduação.', 'err');

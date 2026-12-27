@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Check, X, Lightbulb, ChevronRight, Brain, RotateCcw } from 'lucide-react';
 import { db } from '../db/db';
-import { Card, Btn, Chip, Empty, useToast } from './UI';
+import { Card, Btn, Chip, Empty, useToast, useUmToque } from './UI';
 import { perguntasPara, proximaRevisao } from '../db/quiz';
 import { darXp } from '../lib/xp';
 import { hoje } from '../lib/utils';
@@ -17,6 +17,7 @@ import { LimiteDoDia } from './Plano';
 
 export default function Quiz({ faixa = 'branca', dor = null, tema = null, onSair }) {
   const toast = useToast();
+  const umToque = useUmToque();
   const { acesso } = useApp();
   /* sem valor padrão: undefined é "ainda carregando", e a rodada espera */
   const respondidasDb = useLiveQuery(() => db.quizRespostas.toArray(), []);
@@ -52,7 +53,7 @@ export default function Quiz({ faixa = 'branca', dor = null, tema = null, onSair
   const terminou = i >= lista.length;
 
   async function responder(idx) {
-    if (escolha !== null) return;
+    if (escolha !== null || !umToque()) return;
     setEscolha(idx);
     const acertou = p.ops[idx].ok;
     if (acertou) setAcertos((a) => a + 1);
@@ -79,11 +80,13 @@ export default function Quiz({ faixa = 'branca', dor = null, tema = null, onSair
   }
 
   function proxima() {
+    umToque(); // o resto do toque duplo não responde a pergunta que entra
     setEscolha(null);
     setI(i + 1);
   }
 
   async function recomecar() {
+    umToque();
     const l = await limiteDoDia(acesso, 'quiz');
     if (!l.pode) { setTravado(true); return; }
     setFila(perguntasPara({ faixa, dor, tema, limite: 5, respondidas, sorteio: revisa ? null : Math.random() }));

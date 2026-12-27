@@ -136,14 +136,25 @@ export async function acessoLocal() {
 }
 
 /* ---------- pergunta pro servidor e guarda a resposta ---------- */
+/* duas consultas juntas: a mais antiga que chega depois não vale mais,
+   senão ela tirava o Premium que a nova acabou de liberar */
+let consultas = 0;
+let ultimaGuardada = 0;
+async function guardarAcesso(a, vez) {
+  if (vez < ultimaGuardada) return acessoLocal();
+  ultimaGuardada = vez;
+  await setMeta(CHAVE, a);
+  return a;
+}
+
 export async function sincronizarAcesso() {
   if (!supabase) return acessoLocal();
+  const vez = ++consultas;
   try {
     const { data: sessao } = await supabase.auth.getSession();
     if (!sessao?.session) {
       const a = { premium: false, status: 'sem_conta', motivo: 'Entre com a sua conta pra liberar o Premium.' };
-      await setMeta(CHAVE, a);
-      return a;
+      return await guardarAcesso(a, vez);
     }
 
     const { data, error } = await supabase.rpc('meu_acesso');
@@ -166,8 +177,7 @@ export async function sincronizarAcesso() {
       faturas: ass?.faturas || [],
       checadoEm: new Date().toISOString(),
     };
-    await setMeta(CHAVE, a);
-    return a;
+    return await guardarAcesso(a, vez);
   } catch (e) {
     console.error('[acesso]', e);
     /* sem internet, vale o que está guardado até a data vencer */

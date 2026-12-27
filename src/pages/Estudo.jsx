@@ -59,7 +59,7 @@ export default function Estudo() {
      isso" faz a pessoa procurar de novo o que ela já pediu. */
   useEffect(() => {
     const t = new URLSearchParams(location.search).get('tema');
-    if (t) { setAba('tema'); setTema(t); }
+    if (t) { setAba('temas'); setTema(t); }
   }, []);
   const [tipo, setTipo] = useState('todos');
   const [pagina, setPagina] = useState(0);
