@@ -15,6 +15,7 @@ Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, config
 
 const nuvem = new Map();
 let pontosNuvem = [];
+let ligaFora = false;
 const enviados = [];
 let quedaEm = 0; // derruba as leituras de registros da N-ésima em diante
 let leituras = 0;
@@ -25,6 +26,7 @@ globalThis.fetch = async (url, op = {}) => {
   const p = u.searchParams;
   await espera(5);
   if (u.pathname.endsWith('/pontos')) {
+    if (ligaFora) return resposta({ message: 'fora do ar' }, 500);
     const de = Number(p.get('offset') || 0);
     return resposta(pontosNuvem.slice(de, de + Math.min(1000, Number(p.get('limit') || 1000))));
   }
@@ -258,6 +260,55 @@ await caso('liga', async () => {
   await db.pontos.clear();
   await restaurarPontos();
   ok('ponto recuperado aponta pro treino deste aparelho', (await db.pontos.toArray()).map((p) => p.refId).includes('rola:12:0'), true);
+});
+
+/* ---------- o ponto que a liga já tem não ocupa o banco duas vezes ---------- */
+await caso('ponto uma vez só', async () => {
+  const { semanaDe } = await import('../src/lib/xp.js');
+  const { hoje } = await import('../src/lib/utils.js');
+  const [d, semana] = [hoje(), semanaDe()];
+  await db.meta.put({ key: 'dono', value: 'u1' });
+  /* no aparelho novo o treino terá outro número */
+  await db.sessions.add({ id: 7, uid: 't7', data: d });
+  const p = (evento, refId, xp, data = d, sem = semana) => ({ evento, refId, xp, data, semana: sem, mes: data.slice(0, 7), criadoEm: Date.now() });
+  await db.pontos.bulkAdd([
+    p('treino', 'treino:7', 20), p('rola', 'rola:7:0', 12), p('rola', 'rola:7:1', 12),
+    p('aula', 'aula:v1', 15), // a liga vai recusar
+    p('quizAcerto', 'quiz:1', 10), // na liga com outro valor
+    p('treino', 'treino:antigo', 20, '2026-01-05', '2026-01-05'), // velho demais pra liga
+  ]);
+  const total = async () => (await db.pontos.toArray()).reduce((a, x) => a + x.xp, 0);
+  const antes = await total();
+  const naLiga = (evento, ref_id, xp) => ponto(0, { evento, ref_id, xp, data: d, semana, mes: d.slice(0, 7) });
+  pontosNuvem = [naLiga('treino', 'treino:t7', 20), naLiga('rola', 'rola:t7:0', 12), naLiga('rola', 'rola:t7:1', 12), naLiga('quizAcerto', 'quiz:1', 3)];
+  await sincronizar(); await sincronizar();
+  ok('só sobe pros registros o ponto que a liga não tem igual',
+    [[...nuvem.values()].filter((l) => l.tabela === 'pontos').map((l) => l.dados.refId).sort(), await db.outbox.count()],
+    [['aula:v1', 'quiz:1', 'treino:antigo'], 0]);
+
+  /* aparelho novo */
+  await db.transaction('rw', db.tables, async (tx) => { tx.semFila = true; for (const t of db.tables) await t.clear(); });
+  await db.sessions.add({ uid: 'outro', data: '2026-01-01', __local: 1 });
+  await sincronizar(); await restaurarPontos(); await sincronizar(); await restaurarPontos();
+  const t7 = await db.sessions.where('uid').equals('t7').first();
+  ok('aparelho novo recupera o mesmo total, ligado no treino certo',
+    [await total(), await db.pontos.count(), !!(await db.pontos.where('refId').equals(`rola:${t7?.id}:1`).first())], [antes, 6, true]);
+  ok('e o que ele recuperou não volta a subir', vivos('pontos'), 3);
+
+  /* outro aparelho, com o app antigo, sobe o ponto recuperado com outra identificação */
+  const agora = new Date().toISOString();
+  nuvem.set('px', linha('px', { ...p('rola', 'rola:1:0', 12), refs: { refId: 't7' } }, 'pontos', agora));
+  await sincronizar();
+  ok('o mesmo ponto vindo de um app antigo não dobra', [await total(), await db.pontos.count()], [antes, 6]);
+});
+await caso('liga fora do ar', async () => {
+  const { semanaDe } = await import('../src/lib/xp.js');
+  await db.meta.put({ key: 'dono', value: 'u1' });
+  await db.pontos.add({ evento: 'short', refId: 'short:1', xp: 1, data: semanaDe(), semana: semanaDe(), criadoEm: 1 });
+  ligaFora = true;
+  await sincronizar();
+  ligaFora = false;
+  ok('liga fora do ar: o ponto sobe pros registros', [vivos('pontos'), await db.outbox.count()], [1, 0]);
 });
 
 /* ---------- duas chamadas juntas de quem cria registro ---------- */

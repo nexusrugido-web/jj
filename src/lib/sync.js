@@ -298,11 +298,36 @@ async function prontosPraSubir(itens) {
   return { finais, intactas };
 }
 
+/* ============================================================
+   O PONTO QUE A LIGA JÁ GUARDOU NÃO SOBE DE NOVO
+
+   A liga tem a cópia dela de cada ponto (public.pontos), e o aparelho
+   novo pega de lá (restaurarPontos). Guardar também em registros custava
+   cerca de 23% do banco por aluno. Só fica de fora daqui o ponto que o
+   servidor confirma ter igual, com o mesmo valor. O que a liga recusou
+   (velho, acima do teto) ou não respondeu sobe como qualquer registro.
+   shortcut: a consulta traz até 1000 pontos; o que passar disso sobe também.
+   ============================================================ */
+async function jaNaLiga(itens) {
+  const pontos = itens.filter((i) => i.tabela === 'pontos' && i.op === 'upsert' && i.dados?.refId && i.dados.semana);
+  if (!supabase || !pontos.length) return [];
+  const { subirPraLiga } = await import('./liga');
+  await subirPraLiga().catch(() => {});
+  const { data, error } = await supabase.from('pontos').select('evento, xp, ref_id, data')
+    .in('semana', [...new Set(pontos.map((i) => i.dados.semana))]);
+  if (error || !data) return [];
+  const chave = (p, ref) => `${p.evento}|${p.xp}|${p.data}|${ref}`;
+  const tem = new Set(data.map((p) => chave(p, p.ref_id)));
+  /* na liga, o ponto de treino leva o id permanente no lugar do número */
+  const refDe = ({ refId, refs }) => (refs?.refId ? String(refId).replace(PONTO, (_, tipo, n, resto) => `${tipo}:${refs.refId}${resto}`) : refId);
+  return pontos.filter((i) => tem.has(chave(i.dados, refDe(i.dados))));
+}
+
 export async function subirFila(userId, enviar = enviarAoSupabase, agora = Date.now()) {
   const itens = await db.outbox.orderBy('criadoEm').filter((i) => !(i.proximaEm > agora)).limit(400).toArray();
   if (!itens.length) return { subiram: 0, falharam: 0 };
 
-  const { finais, intactas } = await prontosPraSubir(itens);
+  const { finais: prontos, intactas } = await prontosPraSubir(itens);
   if (intactas.length) await db.outbox.bulkDelete(intactas);
   /* sai a versão que subiu e todas as anteriores do mesmo registro,
      inclusive uma recusada antes que ainda esperava a vez: senão ela
@@ -311,7 +336,11 @@ export async function subirFila(userId, enviar = enviarAoSupabase, agora = Date.
     .filter((x) => (inclusive ? x.id <= i.id : x.id < i.id)); // o id da fila só cresce
   const tirar = async (lista) => { for (const i of lista) await ateEsta(i).delete(); };
 
-  let subiram = intactas.length;
+  const naLiga = await jaNaLiga(prontos);
+  await tirar(naLiga);
+  const finais = prontos.filter((i) => !naLiga.includes(i));
+
+  let subiram = intactas.length + naLiga.length;
   let falharam = 0;
   for (let k = 0; k < finais.length; k += 100) {
     const parte = finais.slice(k, k + 100);
@@ -593,6 +622,9 @@ async function aplicarLinhas(linhas) {
     /* __local: grava sem voltar pra fila de envio (db.js). Sem isso,
        o que descia voltava a subir, e o ciclo não parava. */
     const { dados, pendentes } = await traduzirReferencias(tabela, linha.dados);
+    /* o mesmo ponto já veio da liga, com outra identificação */
+    if (tabela === 'pontos' && !existente && dados?.refId && !pendentes.length
+      && await db.pontos.where('refId').equals(dados.refId).filter((p) => p.evento === dados.evento).count()) continue;
     const registro = { ...dados, uid, updatedAt: remotoEm, sincronizado: 1, __local: Math.random() };
     if (existente) {
       await db[tabela].update(existente.id, registro);
