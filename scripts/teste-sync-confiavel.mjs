@@ -331,5 +331,41 @@ ok('S4: o que sobe leva o treino certo', (await comReferencias('rolls', filaS4.f
   ok('R7.4b o pontuou sobe junto com o rola', [ida.plano.pontuou, ida.ptsMeus, ida.tecMeus], [rola.plano.pontuou, rola.ptsMeus, rola.tecMeus]);
 }
 
+/* ---------- bug 44: academia e professor pelo id permanente ---------- */
+{
+  const { traduzirReferencias } = await import('../src/lib/sync.js');
+  const { juntarAcademiasRepetidas } = await import('../src/db/db.js');
+  for (const t of ['academies', 'professors', 'partners', 'gradings', 'sessions']) await db[t].clear();
+  const ac = await db.academies.add({ nome: 'A', uid: 'ac', criadoEm: 1 });
+  const pr = await db.professors.add({ nome: 'P', uid: 'pr', academiaId: ac });
+  const casos44 = { partners: { nome: 'X', academiaId: ac }, gradings: { academiaId: ac, professorId: pr }, settings: { academiaPadraoId: ac, padroesTreino: { gi: { academiaId: ac, professorId: pr, duracao: 60 }, drill: { academiaId: null } } } };
+  const naNuvem = {};
+  for (const [t, d] of Object.entries(casos44)) naNuvem[t] = JSON.parse(JSON.stringify(await comReferencias(t, d)));
+  /* o outro aparelho numera diferente */
+  await db.academies.clear(); await db.professors.clear();
+  await db.academies.add({ nome: 'Outra', uid: 'zz', criadoEm: 1 });
+  const ac2 = await db.academies.add({ nome: 'A', uid: 'ac', criadoEm: 2 });
+  const pr2 = await db.professors.add({ nome: 'P', uid: 'pr', academiaId: ac2 });
+  const desce = async (t) => (await traduzirReferencias(t, naNuvem[t])).dados;
+  ok('44: parceiro aponta pra academia certa no outro aparelho', (await desce('partners')).academiaId, ac2);
+  ok('44: graduação também, com o professor', [(await desce('gradings')).academiaId, (await desce('gradings')).professorId], [ac2, pr2]);
+  const aj = await desce('settings');
+  ok('44: e o "usar sempre" de cada tipo de treino', [aj.academiaPadraoId, aj.padroesTreino.gi, aj.padroesTreino.drill], [ac2, { academiaId: ac2, professorId: pr2, duracao: 60 }, { academiaId: null }]);
+
+  /* ---------- bug 39: as repetidas viram uma ---------- */
+  await db.academies.clear();
+  const B = 1e12; const nova = (nome, em, extra = {}) => db.academies.add({ nome, cidade: 'J', equipe: '', notas: '', arquivada: 0, criadoEm: em, ...extra });
+  const a1 = await nova('Dojo', B); const a2 = await nova('Dojo ', B + 3000); const a3 = await nova('Dojo', B + 7000);
+  const longe = await nova('Dojo', B + 864e5); const outra = await nova('Dojo', B + 100, { cidade: 'K' });
+  const tr = await db.sessions.add({ data: '2026-12-27', academiaId: a3 });
+  await db.professors.update(pr2, { academiaId: a2 });
+  await db.meta.put({ key: 'settings', value: { academiaPadraoId: a2, padroesTreino: { gi: { academiaId: a3 } } } });
+  ok('39: junta só as iguais criadas juntas', await juntarAcademiasRepetidas(), 2);
+  ok('39: fica a primeira; a de outro dia e a de outra cidade não mudam', (await db.academies.filter((a) => !a.arquivada).toArray()).map((a) => a.id), [a1, longe, outra]);
+  const cfg = (await db.meta.get('settings')).value;
+  ok('39: treino, professor e padrão passam pra que ficou', [(await db.sessions.get(tr)).academiaId, (await db.professors.get(pr2)).academiaId, cfg.academiaPadraoId, cfg.padroesTreino.gi.academiaId], [a1, a1, a1, a1]);
+  ok('39: rodar de novo não muda nada', await juntarAcademiasRepetidas(), 0);
+}
+
 console.log(falhas ? `\n${falhas} falha(s)` : '\ntudo certo');
 process.exit(falhas ? 1 : 0);

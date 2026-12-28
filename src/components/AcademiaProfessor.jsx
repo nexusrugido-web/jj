@@ -17,7 +17,8 @@ import { Field } from './UI';
              cadastro for apagado depois)
    ============================================================ */
 export default function AcademiaProfessor({ valor, onChange, onCadastrar }) {
-  const academias = useLiveQuery(() => db.academies.filter((a) => !a.arquivada).toArray(), [], []) || [];
+  const doBanco = useLiveQuery(() => db.academies.filter((a) => !a.arquivada).toArray(), []);
+  const academias = doBanco || [];
   const professores = useLiveQuery(() => db.professors.filter((p) => !p.arquivada).toArray(), [], []) || [];
   const daAcademia = professores.filter((p) => !valor.academiaId || p.academiaId === valor.academiaId);
 
@@ -27,6 +28,7 @@ export default function AcademiaProfessor({ valor, onChange, onCadastrar }) {
     professor: professores.find((p) => p.id === professorId)?.nome || '',
   });
 
+  if (!doBanco) return <p className="micro muted">Carregando suas academias…</p>;
   if (!academias.length && !professores.length) {
     return (
       <div className="valida">

@@ -79,7 +79,9 @@ export function indiceDeTecnicas(catalogo) {
     for (const v of variantes) if (!exato.has(v)) exato.set(v, t.uid);
     return { uid: t.uid, tamanho: nome.length, texto: variantes.join(' '), palavras: new Set(variantes.join(' ').split(' ')) };
   });
-  return { exato, itens, inteiro: nomesInteiros(catalogo) };
+  /* compara todos os nomes entre si: só monta quando alguém usa, senão pesa em toda abertura */
+  let inteiro;
+  return { exato, itens, get inteiro() { return (inteiro ??= nomesInteiros(catalogo)); } };
 }
 
 /* ------------------------------------------------------------
@@ -202,7 +204,8 @@ export function grafiasDe(nome) {
   return [...saida];
 }
 
-const citaPalavra = (texto, termo) => new RegExp(`(^| )${termo}( |$)`).test(texto);
+/* os dois já passaram por semAcento. Sem expressão regular: criar uma por comparação levava segundos no celular */
+const citaPalavra = (texto, termo) => ` ${texto} `.includes(` ${termo} `);
 
 /* ------------------------------------------------------------
    A ETIQUETA QUE NÃO BATE COM O TÍTULO

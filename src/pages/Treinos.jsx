@@ -155,6 +155,19 @@ const SheetProfessor = lazy(() => import('./Parceiros').then((m) => ({ default: 
 
 /* o histórico é a própria tela: carrega de 20 em 20, agrupado por mês */
 const VAZIA = [];
+
+/* O TREINO ABERTO SOBREVIVE A UM RECARREGAMENTO
+   Saiu versão nova com o app aberto e a tela recarrega sozinha (lib/lazy):
+   o que a pessoa já tinha preenchido volta. Só nesta aba e no mesmo
+   endereço. Sai do armazenamento ao ler: se ele quebrar a tela, não volta. */
+const RASCUNHO = 'treino:rascunho';
+function lerRascunho() {
+  try {
+    const r = JSON.parse(sessionStorage.getItem(RASCUNHO));
+    sessionStorage.removeItem(RASCUNHO);
+    return r?.editando && r.url === location.search ? r : null;
+  } catch { return null; }
+}
 const POR_VEZ = 20;
 /* na tela ficam os 10 mais recentes; o resto abre no popup, em lista ou calendário */
 const NA_TELA = 10;
@@ -167,7 +180,8 @@ export default function Treinos() {
   const academias = academiasDoBanco || VAZIA;
   const professores = useLiveQuery(() => db.professors.filter((p) => !p.arquivada).toArray(), [], []) || [];
 
-  const [editando, setEditando] = useState(null);
+  const [rascunho] = useState(lerRascunho);
+  const [editando, setEditando] = useState(rascunho?.editando || null);
   /* R7.2: o rola que abre com o plano à vista ("Registrar uso") */
   const [rolaFoco, setRolaFoco] = useState(null);
   useEffect(() => { if (!editando) setRolaFoco(null); }, [editando]);
@@ -177,8 +191,14 @@ export default function Treinos() {
   /* o que o treino salvo deu de ponto e o que faltou preencher */
   const [resumo, setResumo] = useState(null);
   /* campeonato: 'hub' (as etapas), 'campeonato', 'luta-N', 'chave' ou 'podio' */
-  const [tela, setTela] = useState('hub');
-  const [rolasEdit, setRolasEdit] = useState([]);
+  const [tela, setTela] = useState(rascunho?.tela || 'hub');
+  const [rolasEdit, setRolasEdit] = useState(rascunho?.rolasEdit || []);
+  useEffect(() => {
+    try {
+      if (editando) sessionStorage.setItem(RASCUNHO, JSON.stringify({ url: location.search, editando, rolasEdit, tela }));
+      else sessionStorage.removeItem(RASCUNHO);
+    } catch { /* sem armazenamento, fica como era */ }
+  }, [editando, rolasEdit, tela]);
   const [excluir, setExcluir] = useState(null);
   const [aberta, setAberta] = useState(null);
   const [busca, setBusca] = useState('');
@@ -192,6 +212,7 @@ export default function Treinos() {
 
   useEffect(() => {
     const q = new URLSearchParams(location.search);
+    if (rascunho) return; // já abriu com o que estava preenchido
     if (q.get('novo')) { abrirNova(); return; }
     /* drill do plano: treino de Drill já com os golpes da corrente no foco */
     const drillPlano = q.get('drillPlano');
@@ -460,6 +481,12 @@ export default function Treinos() {
     setRolasEdit(minutosDaRola && !ehCompeticao(tipo)
       ? [novaRola(minutosDaRola, null, tipo, settings.posInicialPadrao)] : []);
     setTela(ehCompeticao(tipo) ? 'campeonato' : 'hub');
+    /* a academia que veio marcada pode ter sido arquivada */
+    if (nova.academiaId) {
+      db.academies.get(nova.academiaId).then((a) => {
+        if (!a || a.arquivada) setEditando((e) => (e && !e.id && e.academiaId === nova.academiaId ? { ...e, academiaId: null, professorId: null } : e));
+      }).catch(() => {});
+    }
   }
 
   async function completarTreino() {
@@ -948,7 +975,7 @@ export default function Treinos() {
           />
         ) : (
           <div className="col" style={{ gap: 10 }}>
-            {lista.slice(0, mostrar).map(cartao)}
+            {todosAberto && lista.slice(0, mostrar).map(cartao)}
             {lista.length > mostrar && (
               <Btn variant="ghost" onClick={() => setMostrar((m) => m + POR_VEZ)} style={{ alignSelf: 'center' }}>
                 Mostrar mais ({lista.length - mostrar})

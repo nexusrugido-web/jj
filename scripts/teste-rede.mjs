@@ -67,9 +67,17 @@ const emAte = async (promessa, segundos) => {
 };
 const presa = await emAte(S.sincronizar({ forcar: true }), 60);
 ok('sincronização com servidor mudo termina com erro', presa?.v?.motivo === 'erro', presa);
+/* bug 41: um tropeço só não acende a bolinha vermelha; dois seguidos, sim; voltou, apaga */
+let st = null;
+S.onSync((x) => { st = x; });
+ok('uma falha da internet não acende a bolinha vermelha', st.erro === null && !st.rodando, st);
+await emAte(S.sincronizar({ forcar: true }), 60);
+ok('duas seguidas acendem', !!st.erro, st);
+ok('e tenta de novo em segundos, não em 5 minutos', [1, 2, 3, 20].map(S.esperaDoCiclo).join() === '15000,30000,60000,300000');
 mudo = false;
 const depois = await emAte(S.sincronizar({ forcar: true }), 20);
 ok('voltou a responder: a próxima sincroniza', depois?.v?.ok === true, depois);
+ok('e a bolinha apaga', st.erro === null, st);
 mudo = true;
 const saiu = await emAte(sair(), 12);
 ok('Sair com servidor mudo termina em segundos e tira a conta', !!saiu && !saiu.e && (await storage.getItem(storageKey)) === null, saiu);

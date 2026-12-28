@@ -33,11 +33,9 @@ export function iniciarPWA() {
   });
 
   if ('serviceWorker' in navigator) {
-    const registrar = () => navigator.serviceWorker.register('/sw.js').catch(() => {});
-    /* este arquivo carrega depois que a página já carregou: esperar o
-       evento "load" deixava a primeira visita sem modo offline */
-    if (document.readyState === 'complete') registrar();
-    else window.addEventListener('load', registrar);
+    /* sem esperar o "load": este arquivo já carrega depois da tela, e uma
+       fonte pendurada no sinal ruim deixava o aparelho sem modo offline */
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
 
   /* pede pro navegador não apagar os dados quando faltar espaço. O

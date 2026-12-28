@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef, Suspense, startTransition } from 'react';
 import { AppCtx } from './contexto';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, ensureSeed, getMeta, setMeta, DEFAULT_SETTINGS, registrarSync, limparDuplicados, limparTreinosRepetidos, migrarGameplans, migrarCompeticoes, renomearAntigos, consertarAulasVistas, consertarContextoDoDrill, migrarRolasDosPlanos, depoisDe } from './db/db';
+import { db, ensureSeed, getMeta, setMeta, DEFAULT_SETTINGS, registrarSync, limparDuplicados, limparTreinosRepetidos, juntarAcademiasRepetidas, migrarGameplans, migrarCompeticoes, renomearAntigos, consertarAulasVistas, consertarContextoDoDrill, migrarRolasDosPlanos, depoisDe } from './db/db';
 import { ToastProvider } from './components/UI';
 import Layout from './components/Layout';
 import InstallPrompt from './components/InstallPrompt';
@@ -141,8 +141,17 @@ class RedeDaPagina extends React.Component {
   }
 }
 
+/* a ordem importa: as cópias antes das outras limpezas, que não sabem que a
+   cópia é o mesmo registro */
+const FAXINA = [
+  ['juntar cópias', juntarCopias], ['limpar duplicados', limparDuplicados], ['treinos repetidos', limparTreinosRepetidos],
+  ['migrar planos', migrarGameplans], ['migrar campeonatos', migrarCompeticoes], ['renomear posições', renomearAntigos],
+  ['consertar aulas vistas', consertarAulasVistas], ['contexto do drill', consertarContextoDoDrill], ['rola aponta pela peça', migrarRolasDosPlanos],
+];
+
 export default function App() {
   const [pronto, setPronto] = useState(false);
+  const [demorou, setDemorou] = useState(false);
   const [rota, setRota] = useState(() => rotaDaURL(true));
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [instalarAberto, setInstalarAberto] = useState(false);
@@ -204,14 +213,12 @@ export default function App() {
   );
 
   /* ---------- boot ---------- */
-  /* Rede de segurança: aconteça o que acontecer, o app abre. */
+  /* Rede de segurança: demorou, a pessoa fica sabendo e pode tentar de novo. */
   useEffect(() => {
     const t = setTimeout(() => {
-      setPronto((p) => {
-        if (!p) console.warn('[boot] abriu pelo tempo limite');
-        return true;
-      });
-    }, 15000);
+      /* nunca abre sem os dados: tela vazia parece que os treinos sumiram */
+      setDemorou(true);
+    }, 12000);
     return () => clearTimeout(t);
   }, []);
 
@@ -235,30 +242,41 @@ export default function App() {
 
       /* na primeira abertura as chaves vêm do servidor: pede já, enquanto a biblioteca é montada */
       const chavesCedo = chavesAntesDaTela(4500);
-      await passo('seed', ensureSeed);
+      /* A faxina do banco é pra quando muda a versão. Rodar em toda abertura
+         segurava a tela por muitos segundos no celular. Fora da troca de
+         versão ela roda uma vez por dia, com o app já aberto. */
+      const feita = await passo('manutenção', () => getMeta('manutencao', null));
+      const precisa = import.meta.env.DEV || feita?.build !== import.meta.url;
+      if (precisa) await passo('seed', ensureSeed);
       /* o link do WhatsApp que libera o Premium (?ativar=): guarda antes de qualquer tela */
       await passo('código de ativação', guardarCodigoDaUrl, 2000);
       /* a cópia local do acervo entra antes da primeira tela, senão
          o Estudo abre com o acervo velho e troca na cara da pessoa */
       await passo('acervo', acervoLocal);
-      /* antes das outras limpezas: elas não sabem que a cópia é o mesmo registro */
-      await passo('juntar cópias', juntarCopias);
-      await passo('limpar duplicados', limparDuplicados);
-      await passo('treinos repetidos', limparTreinosRepetidos);
-      await passo('migrar planos', migrarGameplans);
-      await passo('migrar campeonatos', migrarCompeticoes);
-      await passo('renomear posições', renomearAntigos);
-      await passo('consertar aulas vistas', consertarAulasVistas);
-      await passo('contexto do drill', consertarContextoDoDrill);
-      await passo('rola aponta pela peça', migrarRolasDosPlanos);
+      const faxina = async () => {
+        let certo = true;
+        for (const [nome, fn] of FAXINA) {
+          await fn().catch((e) => { certo = false; console.error('[faxina]', nome, e); });
+        }
+        if (certo) await setMeta('manutencao', { build: import.meta.url, em: Date.now() });
+      };
+      let juntouAcademias = 0;
+      if (precisa) {
+        await passo('faxina', faxina, 60000);
+        juntouAcademias = await passo('academias repetidas', juntarAcademiasRepetidas);
+      } else if (Date.now() - feita.em > 86400000) setTimeout(() => faxina().catch(() => {}), 30000);
 
-      const s = (await passo('config', () => getMeta('settings', DEFAULT_SETTINGS))) || DEFAULT_SETTINGS;
+      const s = await passo('config', () => getMeta('settings', DEFAULT_SETTINGS), 60000);
+      /* não leu: para aqui. Seguir com as de fábrica levava pro primeiro
+         acesso e gravava elas por cima das configurações da pessoa */
+      if (!s) { setDemorou(true); return; }
       const completo = {
         ...DEFAULT_SETTINGS, ...s,
         mostrarNoDash: { ...DEFAULT_SETTINGS.mostrarNoDash, ...(s.mostrarNoDash || {}) },
       };
       settingsRef.current = completo;
       setSettings(completo);
+      if (juntouAcademias) enfileirarAjustes(completo).catch(() => {});
 
       let sessaoAberta = null;
       if (supabaseConfigurado) {
@@ -471,8 +489,9 @@ export default function App() {
   const techniques = useLiveQuery(() => db.techniques.filter((t) => !t.arquivada).toArray(), [], []);
   const partners = useLiveQuery(() => db.partners.filter((p) => !p.arquivada).toArray(), [], []);
   const ofaSemanal = useOfensivaSemanal();
-  const sessions = useLiveQuery(() => db.sessions.orderBy('data').reverse().toArray(), [], []);
-  const rolls = useLiveQuery(() => db.rolls.toArray(), [], []);
+  /* sem valor inicial: undefined é "ainda lendo", não "nenhum treino" */
+  const sessions = useLiveQuery(() => db.sessions.orderBy('data').reverse().toArray(), []);
+  const rolls = useLiveQuery(() => db.rolls.toArray(), []);
   const goals = useLiveQuery(() => db.goals.toArray(), [], []);
   /* as graduações entram no grau das técnicas: o que foi conquistado
      com a régua da faixa anterior não volta (lib/graus, grauGuardado) */
@@ -544,16 +563,23 @@ export default function App() {
     return () => clearTimeout(t);
   }, [pronto, sessions, rolls, techniques, partners, gradings, settings.faixa, settings.graus, settings.celebrar, ofaSemanal.recorde]);
 
-  if (!pronto) {
-    return (
+  const carregando = (
       <div style={{ minHeight: '100svh', display: 'grid', placeItems: 'center', padding: 20 }}>
         <div className="col center" style={{ alignItems: 'center', gap: 14, textAlign: 'center' }}>
           <span className="brand-mark pulse" style={{ width: 54, height: 54, borderRadius: 16 }} />
           <span className="eyebrow">carregando o tatame</span>
+          {demorou && (
+            <>
+              <p className="tiny muted" style={{ maxWidth: 300, lineHeight: 1.6 }}>
+                O celular está demorando pra ler os seus treinos. Eles continuam guardados.
+              </p>
+              <button className="btn" onClick={() => location.reload()}>Tentar de novo</button>
+            </>
+          )}
         </div>
       </div>
-    );
-  }
+  );
+  if (!pronto) return carregando;
 
   /* os documentos são públicos: o link do Google Cloud abre sem login */
   if (telaLogin && rota !== 'termos' && rota !== 'privacidade') {
@@ -614,6 +640,8 @@ export default function App() {
       </ToastProvider>
     );
   }
+
+  if (!sessions || !rolls) return carregando;
 
   const Pagina = PAGINAS[rota] || Painel;
   const ctx = {

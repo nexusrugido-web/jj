@@ -756,6 +756,7 @@ export async function importAll(dump, { substituir = false } = {}) {
       if (substituir) await (t === 'meta' ? db.meta.where('key').noneOf(DO_APARELHO).delete() : db[t].clear());
       await db[t].bulkPut(linhas.map(deAgora(t)));
     }
+    await db.meta.delete('manutencao'); // backup antigo passa pela faxina na próxima abertura
   });
 }
 
@@ -790,6 +791,37 @@ export function toCSV(rows, colunas) {
    e os pontos que ele gerou; apagar também apaga na nuvem.
    ============================================================ */
 const JANELA_DE_REPETIDO = 10 * 60 * 1000;
+
+/* A MESMA ACADEMIA CADASTRADA DUAS VEZES
+   O Salvar não travava no toque repetido (bug 39, até a 12-31): a pessoa
+   ficava com cinco iguais. Igual em tudo e criada até 10 minutos depois
+   da outra, vira uma só: a repetida é arquivada (não apagada) e o que
+   apontava pra ela passa pra primeira. Devolve quantas juntou. */
+export async function juntarAcademiasRepetidas() {
+  return db.transaction('rw', db.academies, db.sessions, db.professors, db.partners, db.gradings, db.meta, async () => {
+    const troca = new Map();
+    const vistas = new Map();
+    const lista = (await db.academies.filter((a) => !a.arquivada).toArray()).sort((a, b) => (a.criadoEm || 0) - (b.criadoEm || 0) || a.id - b.id);
+    for (const a of lista) {
+      const k = JSON.stringify([a.nome, a.cidade, a.equipe, a.notas].map((x) => String(x || '').trim().toLowerCase()));
+      const fica = vistas.get(k);
+      if (fica && a.criadoEm && a.criadoEm - (fica.criadoEm || 0) <= JANELA_DE_REPETIDO) troca.set(a.id, fica.id);
+      else vistas.set(k, a);
+    }
+    if (!troca.size) return 0;
+    for (const t of ['sessions', 'professors', 'partners', 'gradings']) {
+      for (const r of await db[t].filter((x) => troca.has(x.academiaId)).toArray()) await db[t].update(r.id, { academiaId: troca.get(r.academiaId) });
+    }
+    const s = (await db.meta.get('settings'))?.value;
+    if (s) {
+      const novo = { ...s, academiaPadraoId: troca.get(s.academiaPadraoId) ?? s.academiaPadraoId };
+      if (s.padroesTreino) novo.padroesTreino = Object.fromEntries(Object.entries(s.padroesTreino).map(([t, p]) => [t, { ...p, academiaId: troca.get(p?.academiaId) ?? p?.academiaId }]));
+      if (JSON.stringify(novo) !== JSON.stringify(s)) await db.meta.put({ key: 'settings', value: { ...novo, updatedAt: depoisDe(s) } });
+    }
+    for (const id of troca.keys()) await db.academies.update(id, { arquivada: 1 });
+    return troca.size;
+  });
+}
 
 export async function limparTreinosRepetidos() {
   const sessoes = (await db.sessions.toArray()).sort((a, b) => (a.criadoEm || 0) - (b.criadoEm || 0));

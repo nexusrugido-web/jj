@@ -1,11 +1,11 @@
 /* Tatame OS — service worker
    Estrategia:
-   - navegacoes: network-first com fallback pro app shell em cache (funciona offline)
+   - navegacoes: network-first (ate 2,5 s) com fallback pro app shell em cache (funciona offline)
    - assets estaticos: stale-while-revalidate
    - fontes externas: cache-first
    Os DADOS ficam no IndexedDB, entao o app inteiro funciona sem internet. */
 
-const VERSION = 'neurojitsu-v12-32';
+const VERSION = 'neurojitsu-v12-33';
 const SHELL = `${VERSION}-shell`;
 const ASSETS = `${VERSION}-assets`;
 
@@ -424,6 +424,14 @@ self.addEventListener('notificationclick', (event) => {
   );
 });
 
+/* So vale com o codigo que ela pede guardado junto: pagina de uma versao
+   sem o codigo dela abre em branco */
+async function appGuardado() {
+  const pagina = await caches.match('/index.html');
+  const codigo = pagina && (await pagina.clone().text()).match(/\/assets\/index-[^"]+\.js/)?.[0];
+  return codigo && (await caches.match(codigo)) ? pagina : null;
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -452,15 +460,16 @@ self.addEventListener('fetch', (event) => {
 
   // Navegacao do proprio app: tenta rede, cai pro shell
   if (request.mode === 'navigate' && url.origin === self.location.origin) {
-    event.respondWith(
-      fetch(request)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(SHELL).then((c) => c.put('/index.html', copy));
-          return res;
-        })
-        .catch(() => caches.match('/index.html').then((r) => r || caches.match('/')))
-    );
+    const rede = fetch(request)
+      .then((res) => {
+        const copy = res.clone();
+        caches.open(SHELL).then((c) => c.put('/index.html', copy));
+        return res;
+      })
+      .catch(() => caches.match('/index.html').then((r) => r || caches.match('/')));
+    /* sinal ruim nao da erro, so nao responde: depois de 2,5 s abre o que esta guardado */
+    const guardado = new Promise((ok) => setTimeout(ok, 2500)).then(appGuardado).then((r) => r || rede);
+    event.respondWith(Promise.race([rede, guardado]));
     return;
   }
 

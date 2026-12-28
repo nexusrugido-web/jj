@@ -142,6 +142,11 @@ function agendar(ms = 1200) {
   timer = setTimeout(() => sincronizar().catch(() => {}), ms);
 }
 
+/* um tropeço da internet não é problema: tenta de novo logo, e a bolinha só
+   fica vermelha quando falha duas vezes seguidas */
+let falhasSeguidas = 0;
+export const esperaDoCiclo = (n) => Math.min(15000 * 2 ** Math.max(0, n - 1), 5 * 60 * 1000);
+
 /* ---------- ciclo completo ---------- */
 /* uma por vez: duas juntas baixam o mesmo registro e criam ele em dobro.
    A forçada espera a que está rodando; a comum desiste. */
@@ -188,7 +193,10 @@ export async function conferirDono(userId) {
   /* a outra aba pode ter esvaziado, e esta ainda mostrar a conta anterior */
   const trocou = esvaziou || (!!donoDestaAba && donoDestaAba !== userId);
   donoDestaAba = userId;
-  if (trocou && typeof location !== 'undefined') location.reload();
+  if (trocou && typeof location !== 'undefined') {
+    try { sessionStorage.removeItem('treino:rascunho'); } catch { /* sem armazenamento, não há rascunho */ }
+    location.reload();
+  }
   return trocou;
 }
 
@@ -200,7 +208,7 @@ async function umCiclo() {
   if (!sess) return { ok: false, motivo: 'sem_login' };
   if (await conferirDono(sess.user.id)) return { ok: false, motivo: 'trocou_conta' };
 
-  emitir({ rodando: true, erro: null, ligado: true });
+  emitir({ rodando: true, ligado: true, ...(falhasSeguidas > 1 ? {} : { erro: null }) });
   try {
     for (const item of foraDaFila.splice(0)) await porNaFila(item);
     /* sobe em lotes até a fila esvaziar: antes subia 400 e esperava o
@@ -231,11 +239,18 @@ async function umCiclo() {
        tudo na nuvem enquanto houver pendente */
     const falhas = await db.outbox.filter((i) => !!i.erro).count();
     if (bibliotecaDesceu) { bibliotecaDesceu = false; await limparDuplicados().catch(() => {}); }
-    emitir({ rodando: false, ultimo: agora, falhas });
+    falhasSeguidas = 0;
+    emitir({ rodando: false, ultimo: agora, falhas, erro: null });
     const pendentes = await contarPendentes();
     return { ok: true, pendentes, falhas };
   } catch (e) {
-    emitir({ rodando: false, erro: String(e?.message || e) });
+    falhasSeguidas++;
+    emitir({ rodando: false, erro: falhasSeguidas > 1 ? String(e?.message || e) : null });
+    /* o motivo vai pro monitoramento uma vez, sem dado da pessoa */
+    if (falhasSeguidas === 2) {
+      import('./monitor').then((m) => m.registrarErro(e instanceof Error ? e : new Error(`sync: ${e?.code || ''} ${e?.message || e}`), { tipo: 'sync' })).catch(() => {});
+    }
+    agendar(esperaDoCiclo(falhasSeguidas));
     return { ok: false, motivo: 'erro', erro: e };
   }
 }
@@ -393,10 +408,15 @@ const REFS = {
   rolls: { sessionId: 'sessions', partnerId: 'partners' },
   sessions: { academiaId: 'academies', professorId: 'professors', 'focoTecnicas.*.tecnicaId': 'techniques' },
   professors: { academiaId: 'academies' },
+  partners: { academiaId: 'academies' },
+  gradings: { academiaId: 'academies', professorId: 'professors' },
   techniques: { categoriaId: 'categories', origemId: 'positions', destinoId: 'positions' },
   reviews: { techniqueId: 'techniques' },
   gameplans: { posicaoId: 'positions' },
-  settings: { academiaPadraoId: 'academies', professorPadraoId: 'professors' },
+  settings: {
+    academiaPadraoId: 'academies', professorPadraoId: 'professors',
+    'padroesTreino.*.academiaId': 'academies', 'padroesTreino.*.professorId': 'professors', // o "usar sempre" de cada tipo
+  },
   /* o ponto guarda o treino num texto: "treino:12", "rola:12:0" */
   pontos: { refId: 'sessions' },
 };
@@ -409,7 +429,8 @@ function camposDeRef(tabela, dados) {
   for (const [campo, alvo] of Object.entries(REFS[tabela] || {})) {
     if (campo.includes('.*.')) {
       const [lista, sub] = campo.split('.*.');
-      (Array.isArray(dados[lista]) ? dados[lista] : []).forEach((x, i) => out.push([`${lista}.${i}.${sub}`, alvo, x?.[sub]]));
+      /* lista (0, 1...) ou objeto (gi, nogi...) */
+      Object.entries(dados[lista] || {}).forEach(([i, x]) => out.push([`${lista}.${i}.${sub}`, alvo, x?.[sub]]));
     } else if (tabela === 'pontos') {
       const m = String(dados.refId || '').match(PONTO);
       if (m) out.push(['refId', alvo, Number(m[2])]);
@@ -426,8 +447,8 @@ function gravarCampo(tabela, dados, chave, numero) {
   }
   const partes = chave.split('.');
   if (partes.length === 3) {
-    const lista = [...(dados[partes[0]] || [])];
-    lista[Number(partes[1])] = { ...lista[Number(partes[1])], [partes[2]]: numero };
+    const lista = Array.isArray(dados[partes[0]]) ? [...dados[partes[0]]] : { ...dados[partes[0]] };
+    lista[partes[1]] = { ...lista[partes[1]], [partes[2]]: numero };
     dados[partes[0]] = lista;
   } else dados[chave] = numero;
 }
@@ -460,7 +481,7 @@ export async function traduzirReferencias(tabela, dados) {
   const { refs, ...novo } = dados;
   const pendentes = [];
   for (const [chave, ref] of Object.entries(refs)) {
-    const alvo = REFS[tabela]?.[chave] || REFS[tabela]?.[chave.replace(/\.\d+\./, '.*.')];
+    const alvo = REFS[tabela]?.[chave] || REFS[tabela]?.[chave.replace(/\.[^.]+\./, '.*.')];
     if (!alvo) continue;
     const numero = await numeroLocal(alvo, ref);
     gravarCampo(tabela, novo, chave, numero);

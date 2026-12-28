@@ -23,6 +23,8 @@ const ok = (nome, real, esperado) => {
 
 const catalogo = SEED.techniques.map((t) => ({ uid: uidEstavel(chaveNome('techniques', t.pt)), nome: t.pt, en: t.en }));
 const indice = C.indiceDeTecnicas(catalogo);
+/* bug 45: esse índice segurava a abertura por segundos; importar o app não pode montá-lo */
+ok('o índice de nome inteiro só é montado quando usado', typeof Object.getOwnPropertyDescriptor(indice, 'inteiro').get, 'function');
 const nomeDe = new Map(catalogo.map((t) => [t.uid, t.nome]));
 const nomes = (lista) => C.acharTecnicas(lista, indice).map((u) => nomeDe.get(u));
 

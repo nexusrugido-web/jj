@@ -116,7 +116,9 @@ export function AbaParceiros() {
 
   /* todo parceiro treina em alguma academia: sem nenhuma cadastrada, o
      botão de parceiro começa por ela. Com academia, já vem a de sempre. */
-  function novo() {
+  async function novo() {
+    /* direto do banco: a lista da tela começa vazia */
+    const academias = await db.academies.filter((a) => !a.arquivada).toArray();
     const padrao = academias.find((a) => a.id === settings?.academiaPadraoId) || (academias.length === 1 ? academias[0] : null);
     if (!academias.length) setAcademiaPara(vazioP());
     else setEdit(vazioP(padrao?.id || null));
@@ -327,7 +329,8 @@ export function SheetAcademia({ aberto, inicial = null, titulo, texto = null, on
 
 function AbaAcademias() {
   const toast = useToast();
-  const academias = useLiveQuery(() => db.academies.filter((a) => !a.arquivada).toArray(), [], []) || [];
+  const doBanco = useLiveQuery(() => db.academies.filter((a) => !a.arquivada).toArray(), []);
+  const academias = doBanco || [];
   const professores = useLiveQuery(() => db.professors.filter((p) => !p.arquivada).toArray(), [], []) || [];
   const { sessions } = useApp();
   const [edit, setEdit] = useState(null);
@@ -343,7 +346,7 @@ function AbaAcademias() {
         <Btn variant="primary" icon={Plus} onClick={() => setEdit(vazioA())} style={{ marginTop: 12 }} className={academias.length ? '' : 'brilha'}>Nova academia</Btn>
       </Card>
 
-      {academias.length === 0 ? (
+      {!doBanco ? <Card><p className="tiny muted">Carregando…</p></Card> : academias.length === 0 ? (
         <Card><Empty icon={Building2} titulo="Nenhuma academia" texto="Cadastre onde você treina pra parar de digitar o mesmo nome toda vez." /></Card>
       ) : (
         <ListaComHistorico itens={academias} limite={6} titulo="Todas as academias" className="grid g-auto"
@@ -472,7 +475,8 @@ export function SheetProfessor({ aberto, inicial = null, academiaId = null, onCl
 
 function AbaProfessores() {
   const toast = useToast();
-  const academias = useLiveQuery(() => db.academies.filter((a) => !a.arquivada).toArray(), [], []) || [];
+  const doBanco = useLiveQuery(() => db.academies.filter((a) => !a.arquivada).toArray(), []);
+  const academias = doBanco || [];
   const professores = useLiveQuery(() => db.professors.filter((p) => !p.arquivada).toArray(), [], []) || [];
   const { sessions } = useApp();
   const [edit, setEdit] = useState(null);
@@ -481,6 +485,8 @@ function AbaProfessores() {
 
   const acadById = useMemo(() => Object.fromEntries(academias.map((a) => [a.id, a])), [academias]);
 
+  /* ainda lendo o aparelho: não é "nenhuma academia" */
+  if (!doBanco) return <Card><p className="tiny muted">Carregando…</p></Card>;
   if (!academias.length) {
     return (
       <>
