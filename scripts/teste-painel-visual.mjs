@@ -10,10 +10,11 @@ await fs.mkdir(pasta, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 try {
   const larguras = [
+    ['celular-estreito', { width: 320, height: 700 }, 1], ['celular-360', { width: 360, height: 780 }, 1],
     ['celular', { width: 393, height: 852 }, 1], ['tablet', { width: 1024, height: 800 }, 1],
     ['limite', { width: 1200, height: 800 }, 2], ['notebook', { width: 1534, height: 730 }, 2], ['monitor', { width: 1920, height: 1000 }, 2],
   ];
-  /* duas larguras por vez: com as cinco juntas o boot demora e o app mostra o socorro */
+  /* duas larguras por vez: com todas juntas o boot demora e o app mostra o socorro */
   await Promise.all([1, 2].map(async () => { for (let l; (l = larguras.shift());) {
     const [nome, viewport, colunas] = l;
     const contexto = await browser.newContext({ viewport, timezoneId: 'America/Sao_Paulo' });
@@ -52,9 +53,12 @@ try {
     }
     assert.equal(await page.locator('.brand-sub').count(), 0, `${caso}: subtítulo na marca`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${caso}: vaza na largura`);
+    /* a página esconde a sobra, então o vazamento não aparece na conta de cima */
+    const cortados = await page.locator('.page-head .btn').evaluateAll((l) => l.filter((e) => e.getBoundingClientRect().right > innerWidth).map((e) => e.textContent));
+    assert.deepEqual(cortados, [], `${caso}: botão cortado no topo`);
     assert.deepEqual(erros, [], `${caso}: erros`);
     }
     await contexto.close();
   } }));
 } finally { await browser.close(); }
-console.log(`Painel verificado em 5 larguras e 3 históricos. Capturas: ${pasta}`);
+console.log(`Painel verificado em 7 larguras e 3 históricos. Capturas: ${pasta}`);
