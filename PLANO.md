@@ -10,7 +10,7 @@ Regra: o rola guarda um dado só (`r.plano`, ou `r.linha` quando conta a luta in
 1. → FEITO na 12-37. **Registro simples**: recolhido pra quem nunca usou plano; escolheu, aparece a sequência, "Até onde você chegou?" e "E como acabou?" (`PassosDoPlano.jsx`). "Contar a luta" fica pra quem quer detalhar. Verificar: `teste:rola-visual`.
 2. → FEITO na 12-38. **Pontos no registro simples**: a peça que encaixou e pode valer ponto (raspagem, passagem, queda) mostra "Contou ponto?", como a linha da luta já faz. O ponto da técnica acompanha quem depois abre "Continuar a luta". Arquivos: `PassosDoPlano.jsx`, `Treinos.jsx`. Verificar: ponto entra uma vez só e sai ao desmarcar.
 3. → FEITO na 12-39. **Retorno depois de salvar**: uma frase com o próximo passo do plano ("Ele defendeu o armlock: treine o triângulo"), tirada do próprio plano. Verificar: só aparece com plano marcado e resposta dada.
-4. **Primeiro plano**: na tela Planos, quem nunca usou vê um plano indicado pra faixa e "Usar no próximo treino", que já vem marcado no registro. Verificar: conta nova chega ao rola com o plano em 2 toques.
+4. → FEITO na 12-40. **Primeiro plano**: na tela Planos, quem nunca usou vê um plano indicado pra faixa e "Usar no próximo treino", que já vem marcado no registro. Verificar: conta nova chega ao rola com o plano em 2 toques.
 5. **Tela Planos mais leve**: rever textos e o mapa no celular, com print antes e depois. Verificar: `teste-planos-visual`.
 
 ## Trilha R: assunto e `contra` no Estudo e no motor (aprovada em 07/11/2026)

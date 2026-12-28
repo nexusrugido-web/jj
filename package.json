@@ -18,6 +18,7 @@
     "teste:erros": "node scripts/teste-erros.mjs",
     "teste:painel-visual": "node scripts/teste-painel-visual.mjs",
     "teste:abertura-lenta-visual": "node scripts/teste-abertura-lenta-visual.mjs",
+    "teste:primeiro-plano-visual": "node scripts/teste-primeiro-plano-visual.mjs",
     "teste:rola-visual": "node scripts/teste-rola-visual.mjs",
     "teste:registro-visual": "node scripts/teste-registro-visual.mjs",
     "teste:abertura-visual": "node scripts/teste-abertura-visual.mjs",

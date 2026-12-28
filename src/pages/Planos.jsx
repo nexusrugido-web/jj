@@ -37,7 +37,7 @@ import { hoje } from '../lib/utils';
    plano seu, o Premium não tem limite e abre a biblioteca inteira.
    ============================================================ */
 export default function Planos() {
-  const { positions = [], techniques = [], categories = [], settings, acesso, rolls = [], partners = [], sessions = [], irPara } = useApp();
+  const { positions = [], techniques = [], categories = [], settings, salvarSettings, acesso, rolls = [], partners = [], sessions = [], irPara } = useApp();
   const toast = useToast();
   const todos = useLiveQuery(() => db.attackPlans.toArray(), [], []) || [];
   const meus = useMemo(() => meusPlanos(todos), [todos]);
@@ -47,6 +47,9 @@ export default function Planos() {
     return planosProntos(todos).filter((p) => !ja.has(p.slug));
   }, [todos, exemplos]);
   const premium = podeVer(acesso, 'planos');
+  /* quem nunca usou nem montou plano: um só, indicado pra faixa */
+  const primeiro = !meus.length && !rolls.some((r) => r.plano?.uid) ? exemplos[0] : null;
+  const marcado = primeiro && settings?.planoDoProximo === primeiro.uid;
   /* onde cada técnica do catálogo termina: é o que diz se um golpe chega no objetivo */
   const destinoDe = useMemo(() => {
     const pos = new Map(positions.map((x) => [x.id, x]));
@@ -84,6 +87,23 @@ export default function Planos() {
         </div>
         <Btn variant="primary" icon={Plus} onClick={() => liberado() && setEdit(rascunho())}>Criar plano</Btn>
       </div>
+
+      {primeiro && (
+        <Card style={{ marginBottom: 14 }} className="primeiro-plano">
+          <h2 className="h-sec">Comece por este</h2>
+          <strong style={{ display: 'block', marginTop: 8 }}>{primeiro.nome}</strong>
+          <p className="tiny muted" style={{ margin: '4px 0 12px', lineHeight: 1.6 }}>
+            {correnteDoPlano(primeiro).passos.filter((x) => x.tipo === 'golpe').map((x) => x.golpe).join(' → ')}
+          </p>
+          <div className="row wrap" style={{ gap: 8 }}>
+            <Btn variant={marcado ? 'contorno' : 'primary'} icon={Check} aria-pressed={marcado} style={marcado ? { color: 'var(--jade)', borderColor: 'var(--jade)' } : undefined}
+              onClick={() => salvarSettings({ planoDoProximo: marcado ? null : primeiro.uid })}>
+              {marcado ? 'Já está marcado' : 'Usar no próximo treino'}
+            </Btn>
+            <Btn variant="ghost" icon={Play} onClick={() => setAssistindo(primeiro)}>Ver como é</Btn>
+          </div>
+        </Card>
+      )}
 
       <div style={{ marginBottom: 14 }}>
         <Guia topicos={[{

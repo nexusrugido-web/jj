@@ -115,6 +115,16 @@ const novaRola = (dur, ultima, tipoTreino, posPadrao) => ({
   notas: '',
 });
 
+/* "Usar no próximo treino" (Planos): o primeiro rola do treino novo já vem
+   com o plano. É sugestão: sem resposta, não grava como plano usado. */
+const comPlanoMarcado = (rola, lista, uid) => (uid && rola.contexto !== 'competicao' && !lista.some((r) => r.plano?.uid)
+  ? { ...rola, plano: { uid, peca: null, caminho: [], encaixou: false, sugerido: true } } : rola);
+const semSugestaoVazia = (r) => {
+  if (!r.plano?.sugerido) return r;
+  const { sugerido: _s, ...plano } = r.plano;
+  return { ...r, plano: plano.peca || plano.improviso || temLinha(r) ? plano : null };
+};
+
 /* qual categoria da biblioteca cada ponto puxa */
 export const CAT_DO_PONTO = {
   queda: 'queda',
@@ -362,7 +372,7 @@ export default function Treinos() {
     return [...ids, ...partners.map((p) => p.id).filter((id) => !ids.includes(id))].slice(0, 6);
   }, [rolls, sessions, partners]);
 
-  const novaRolaDoTreino = (dur, ultima) => novaRola(dur, ultima, editando?.tipo, settings.posInicialPadrao);
+  const novaRolaDoTreino = (dur, ultima) => comPlanoMarcado(novaRola(dur, ultima, editando?.tipo, settings.posInicialPadrao), rolasEdit, !editando?.id && settings.planoDoProximo);
 
   async function montarDoFalado(d, falado) {
     /* o tipo que a pessoa falou, com o padrão daquele tipo (academia,
@@ -480,7 +490,7 @@ export default function Treinos() {
     /* Um treino novo começa sem rola. O cronômetro é a exceção:
        quem tocou em registrar o tempo pediu explicitamente um rola. */
     setRolasEdit(minutosDaRola && !ehCompeticao(tipo)
-      ? [novaRola(minutosDaRola, null, tipo, settings.posInicialPadrao)] : []);
+      ? [comPlanoMarcado(novaRola(minutosDaRola, null, tipo, settings.posInicialPadrao), [], settings.planoDoProximo)] : []);
     setTela(ehCompeticao(tipo) ? 'campeonato' : 'hub');
     /* a academia que veio marcada pode ter sido arquivada */
     if (nova.academiaId) {
@@ -548,7 +558,7 @@ export default function Treinos() {
     /* campeonato não pergunta tempo: cada luta vale o tempo oficial da faixa */
     const rolasDoTreino = ehCompeticao(s.tipo)
       ? rolasEdit.map((r) => ({ ...r, duracao: tempoDaLuta(settings.faixa, s.competicao?.divisao) }))
-      : rolasEdit;
+      : rolasEdit.map(semSugestaoVazia);
     if (ehCompeticao(s.tipo)) s.duracao = rolasDoTreino.filter(rolaTemDado).reduce((a, r) => a + r.duracao, 0);
     // o foco vem das técnicas escolhidas, sem campo duplicado
     if (!s.foco) {
@@ -592,6 +602,7 @@ export default function Treinos() {
       }
     });
     /* o treino já está gravado: daqui pra frente nada desfaz ele */
+    if (settings.planoDoProximo && rolasDoTreino.some((r) => r.plano?.uid === settings.planoDoProximo)) await salvarSettings({ planoDoProximo: null });
     if (!fechar) {
       setEditando({ ...s, id });
       try {
@@ -1017,7 +1028,7 @@ export default function Treinos() {
             faixa={settings.faixa}
             academias={academias} carregandoAcademias={!academiasDoBanco} professores={professores}
             duracaoPadrao={settings.duracaoRolaPadrao || 5}
-            posPadrao={settings.posInicialPadrao}
+            posPadrao={settings.posInicialPadrao} planoDoProximo={settings.planoDoProximo}
             parceirosRecentes={parceirosRecentes}
             padraoDe={(tipo) => padraoDoTipo(settings, tipo)}
             idade={idadeDe(settings.anoNascimento)}
@@ -1471,7 +1482,7 @@ function BlocoCompeticao({ s, setS, onAbrirRegras }) {
   );
 }
 
-function EditorTreino({ s, setS, carregandoAcademias = false, rolas, setRolas, rolaFoco = null, partners, positions, sessions = [], techniques, categories, finalizacoes, maisUsadas, recentesPorPonto, maisNoPonto = { tecMeus: {}, tecDele: {} }, recentesFoco, faixa, academias, professores, duracaoPadrao, posPadrao, parceirosRecentes = [], padraoDe, onSalvarPadrao, idade = null, liberadas = [], onLiberar, tela = 'hub', setTela }) {
+function EditorTreino({ s, setS, carregandoAcademias = false, rolas, setRolas, rolaFoco = null, partners, positions, sessions = [], techniques, categories, finalizacoes, maisUsadas, recentesPorPonto, maisNoPonto = { tecMeus: {}, tecDele: {} }, recentesFoco, faixa, academias, professores, duracaoPadrao, posPadrao, planoDoProximo = null, parceirosRecentes = [], padraoDe, onSalvarPadrao, idade = null, liberadas = [], onLiberar, tela = 'hub', setTela }) {
   const padrao = padraoDe(s.tipo);
   /* os planos de ataque do aluno, pro "usou qual plano?" do rola */
   const todosOsPlanos = useLiveQuery(() => db.attackPlans.toArray(), [], []) || [];
@@ -1610,7 +1621,7 @@ function EditorTreino({ s, setS, carregandoAcademias = false, rolas, setRolas, r
   );
 
   const addRola = () => {
-    setRolas([...rolas, novaRola(duracaoPadrao, rolas[rolas.length - 1], s.tipo, posPadrao)]);
+    setRolas([...rolas, comPlanoMarcado(novaRola(duracaoPadrao, rolas[rolas.length - 1], s.tipo, posPadrao), rolas, !s.id && planoDoProximo)]);
     setRolaAberta(rolas.length);
   };
   const setRola = (i, patch) => setRolas(rolas.map((r, j) => (j === i ? { ...r, ...patch } : r)));
