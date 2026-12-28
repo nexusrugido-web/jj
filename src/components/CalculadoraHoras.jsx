@@ -88,7 +88,7 @@ export default function CalculadoraHoras({ aberto, onClose }) {
         <div className="calc-resultado">
           <div className="calc-numero num">≈ {pelo.horas}h</div>
           <p className="tiny muted">
-            {freq}x por semana de {duracaoTexto(duracao)}, nas {pelo.semanas} semanas que faltam: <b>{pelo.treinos} treinos</b> até 31/12.
+            {freq}x por semana de {duracaoTexto(duracao)}, {pelo.semanas === 1 ? 'na semana que falta' : `nas ${pelo.semanas} semanas que faltam`}: <b>{pelo.treinos} treinos</b> até 31/12.
             {jaFeitas > 0 && ` Somando as ${jaFeitas}h que você já fez neste ano, fecha ${ano} com ≈ ${jaFeitas + pelo.horas}h.`}
           </p>
           <Btn variant="primary" icon={Check} onClick={usarRitmo} style={{ width: '100%' }}>Usar {freq}x por semana</Btn>

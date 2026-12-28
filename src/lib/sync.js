@@ -1,5 +1,5 @@
 import Dexie from 'dexie';
-import { db, TABELAS_SYNC, DO_APARELHO } from '../db/db';
+import { db, TABELAS_SYNC, DO_APARELHO, limparDuplicados } from '../db/db';
 import { RENOMEAR } from '../db/renomeios';
 import { uidEstavel, chaveNome } from './uid';
 import { supabase, supabaseConfigurado, sessaoAtual } from './supabase';
@@ -23,6 +23,7 @@ export function onSync(fn) {
   return () => ouvintes.delete(fn);
 }
 function emitir(patch) {
+  if (Object.keys(patch).every((k) => estado[k] === patch[k])) return; // nada mudou: a tela não redesenha
   estado = { ...estado, ...patch };
   ouvintes.forEach((f) => f(estado));
 }
@@ -166,7 +167,8 @@ export async function sincronizar({ forcar = false } = {}) {
 const FICAM_NA_TROCA = [...DO_APARELHO, 'codigo_ativacao', 'viu_login'];
 let donoDestaAba = null;
 export async function conferirDono(userId) {
-  const esvaziou = await db.transaction('rw', [...TABELAS_DA_DESCIDA, 'outbox'], async (tx) => {
+  /* roda a cada ciclo: mesma conta não trava o banco inteiro pra conferir */
+  const esvaziou = (await db.meta.get('dono'))?.value !== userId && await db.transaction('rw', [...TABELAS_DA_DESCIDA, 'outbox'], async (tx) => {
     tx.semFila = true;
     const dono = (await db.meta.get('dono'))?.value;
     if (dono === userId) return false;
@@ -228,6 +230,7 @@ async function umCiclo() {
     /* registro recusado continua na fila: o ciclo terminou, mas não está
        tudo na nuvem enquanto houver pendente */
     const falhas = await db.outbox.filter((i) => !!i.erro).count();
+    if (bibliotecaDesceu) { bibliotecaDesceu = false; await limparDuplicados().catch(() => {}); }
     emitir({ rodando: false, ultimo: agora, falhas });
     const pendentes = await contarPendentes();
     return { ok: true, pendentes, falhas };
@@ -553,6 +556,9 @@ export function paraRegistros(itens, userId) {
    que foi feito sem internet entrava com hora mais velha que o cursor dos
    outros: nunca descia. created_at é a hora do servidor e pega essas. */
 const CURSORES = ['updated_at', 'created_at'];
+/* o que o limparDuplicados olha: sem nada disso na descida, não há o que limpar */
+const PODE_DUPLICAR = new Set(['positions', 'categories', 'techniques', 'attackPlans', 'gymPrograms', 'breathProtocols', 'exercises']);
+let bibliotecaDesceu = false;
 async function baixar(userId) {
   for (const coluna of CURSORES) await baixarPor(coluna, userId);
 }
@@ -573,7 +579,10 @@ async function baixarPor(coluna, userId) {
       .limit(500);
     if (error) throw error;
     if (!data?.length) break;
-    await aplicarLocal(data);
+    /* aos poucos: cada parte trava o banco, e o treino que a pessoa está
+       salvando entra entre uma e outra. O cursor só anda no fim. */
+    for (let i = 0; i < data.length; i += 100) await aplicarLocal(data.slice(i, i + 100));
+    if (data.some((l) => PODE_DUPLICAR.has(l.tabela))) bibliotecaDesceu = true;
     ultima = data[data.length - 1];
     if (data.length < 500) break;
   }
@@ -766,6 +775,7 @@ export async function garantirNuvem() {
    entram juntos ou nada entra. Antes a fila ia por fora (hooks) e um app
    fechado entre gravar e enfileirar deixava a correção sem subir. */
 export async function repararUmaVez({ comFila = supabaseConfigurado } = {}) {
+  if ((await db.meta.get('reparo_s4'))?.value) return false; // já feito: não trava as tabelas a cada ciclo
   return db.transaction('rw', db.sessions, db.rolls, db.academies, db.professors, db.techniques,
     db.pontos, db.categories, db.positions, db.outbox, db.meta, async (tx) => {
       tx.semFila = true;

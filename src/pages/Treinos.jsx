@@ -25,7 +25,7 @@ import {
 import Calendario from '../components/Calendario';
 import { Linha } from '../components/Guia';
 import ResumoDoTipo, { PodioCategoria } from '../components/ResumoDoTipo';
-import { hoje, fmtDur, relativo, buscaMatch, mesPorExtenso } from '../lib/utils';
+import { hoje, fmtDur, relativo, buscaMatch, mesPorExtenso, mesLongo } from '../lib/utils';
 import { recortarHistorico, podeVer, pedirOferta } from '../lib/plano';
 import { HistoricoCortado, Convite } from '../components/Plano';
 import { acharPorNome } from '../lib/voz';
@@ -154,6 +154,7 @@ const SheetAcademia = lazy(() => import('./Parceiros').then((m) => ({ default: m
 const SheetProfessor = lazy(() => import('./Parceiros').then((m) => ({ default: m.SheetProfessor })));
 
 /* o histórico é a própria tela: carrega de 20 em 20, agrupado por mês */
+const VAZIA = [];
 const POR_VEZ = 20;
 /* na tela ficam os 10 mais recentes; o resto abre no popup, em lista ou calendário */
 const NA_TELA = 10;
@@ -161,7 +162,9 @@ const NA_TELA = 10;
 export default function Treinos() {
   const { sessions, rolls, partners, positions, techniques, categories, settings, salvarSettings, ligada, acesso } = useApp();
   const toast = useToast();
-  const academias = useLiveQuery(() => db.academies.filter((a) => !a.arquivada).toArray(), [], []) || [];
+  /* undefined = o banco ainda não respondeu; não é "nenhuma academia" */
+  const academiasDoBanco = useLiveQuery(() => db.academies.filter((a) => !a.arquivada).toArray(), []);
+  const academias = academiasDoBanco || VAZIA;
   const professores = useLiveQuery(() => db.professors.filter((p) => !p.arquivada).toArray(), [], []) || [];
 
   const [editando, setEditando] = useState(null);
@@ -447,7 +450,11 @@ export default function Treinos() {
     /* dentro de uma aba (Drill, Competição...), o treino novo já nasce daquele tipo */
     const tipo = filtroTipo !== 'todos' ? filtroTipo : 'gi';
     const divisao = divisaoDaIdade(idadeDe(settings.anoNascimento));
-    setEditando({ ...novaSessao(settings, tipo), ...(ehCompeticao(tipo) ? { competicao: { ...competicaoVazia(), ...(divisao ? { divisao } : {}), andamento: true } } : {}) });
+    const nova = novaSessao(settings, tipo);
+    /* sem padrão salvo, vem a academia e o professor do último treino */
+    const ultimo = !nova.academiaId && sessions.find((s) => s.academiaId);
+    if (ultimo) Object.assign(nova, { academiaId: ultimo.academiaId, professorId: ultimo.professorId || null });
+    setEditando({ ...nova, ...(ehCompeticao(tipo) ? { competicao: { ...competicaoVazia(), ...(divisao ? { divisao } : {}), andamento: true } } : {}) });
     /* Um treino novo começa sem rola. O cronômetro é a exceção:
        quem tocou em registrar o tempo pediu explicitamente um rola. */
     setRolasEdit(minutosDaRola && !ehCompeticao(tipo)
@@ -684,7 +691,7 @@ export default function Treinos() {
                 e os números do dia em destaque, sem virar tabela */}
             <span className="treino-data">
               <span className="treino-dia num">{String(s.data || '').slice(8, 10)}</span>
-              <span className="treino-mes">{s.data ? new Date(`${s.data}T12:00:00`).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '') : ''}</span>
+              <span className="treino-mes">{s.data ? mesLongo(s.data).slice(0, 3) : ''}</span>
             </span>
             <div className="grow">
               <div className="row" style={{ gap: 8, alignItems: 'baseline' }}>
@@ -870,6 +877,11 @@ export default function Treinos() {
       );
   };
 
+  /* guardados: cada toque na folha do treino e cada aviso da sincronização
+     redesenhava a lista inteira atrás dela, e o toque demorava a responder */
+  const cartoesNaTela = useMemo(() => lista.slice(0, NA_TELA).map(cartao),
+    [lista, rolasPorSessao, aberta, acadById, profById, partById, posById, settings]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div className="page">
       <div className="page-head">
@@ -906,7 +918,7 @@ export default function Treinos() {
             icon={NotebookPen}
             titulo={!sessions.length ? 'Nenhum treino registrado'
               : filtroTipo === 'competicao' ? 'Nenhum campeonato ainda'
-                : filtroTipo !== 'todos' && !busca ? `Nenhum treino de ${TIPOS.find((x) => x.id === filtroTipo)?.nome} ainda` : 'Nada com esse filtro'}
+                : filtroTipo !== 'todos' && !busca ? `Nenhum treino de ${TIPOS.find((x) => x.id === filtroTipo)?.nome} ainda` : !busca && cortados ? 'Nenhum treino nos últimos 30 dias' : 'Nada com esse filtro'}
             texto={filtroTipo === 'competicao'
               ? 'Registre o campeonato com as suas lutas completas, as lutas da chave (só quem venceu) e o pódio da categoria. Competir ainda vale 30 pontos.'
               : 'Escolha as técnicas da aula e marque se pegou. Depois registre os rolas com os pontos e as anotações, é dali que sai o seu domínio e o seu estilo de jogo.'}
@@ -916,7 +928,7 @@ export default function Treinos() {
         </Card>
       ) : (
         <div className="col" style={{ gap: 10 }}>
-          {lista.slice(0, NA_TELA).map(cartao)}
+          {cartoesNaTela}
           {lista.length > NA_TELA && (
             <Btn variant="contorno" icon={History} onClick={() => setTodosAberto('lista')} style={{ alignSelf: 'center' }}>
               Ver todos os {lista.length} treinos
@@ -969,7 +981,7 @@ export default function Treinos() {
             finalizacoes={finalizacoes} maisUsadas={maisUsadas}
             recentesPorPonto={recentesPorPonto} maisNoPonto={maisNoPonto} recentesFoco={recentesFoco}
             faixa={settings.faixa}
-            academias={academias} professores={professores}
+            academias={academias} carregandoAcademias={!academiasDoBanco} professores={professores}
             duracaoPadrao={settings.duracaoRolaPadrao || 5}
             posPadrao={settings.posInicialPadrao}
             parceirosRecentes={parceirosRecentes}
@@ -1418,7 +1430,7 @@ function BlocoCompeticao({ s, setS, onAbrirRegras }) {
   );
 }
 
-function EditorTreino({ s, setS, rolas, setRolas, rolaFoco = null, partners, positions, sessions = [], techniques, categories, finalizacoes, maisUsadas, recentesPorPonto, maisNoPonto = { tecMeus: {}, tecDele: {} }, recentesFoco, faixa, academias, professores, duracaoPadrao, posPadrao, parceirosRecentes = [], padraoDe, onSalvarPadrao, idade = null, liberadas = [], onLiberar, tela = 'hub', setTela }) {
+function EditorTreino({ s, setS, carregandoAcademias = false, rolas, setRolas, rolaFoco = null, partners, positions, sessions = [], techniques, categories, finalizacoes, maisUsadas, recentesPorPonto, maisNoPonto = { tecMeus: {}, tecDele: {} }, recentesFoco, faixa, academias, professores, duracaoPadrao, posPadrao, parceirosRecentes = [], padraoDe, onSalvarPadrao, idade = null, liberadas = [], onLiberar, tela = 'hub', setTela }) {
   const padrao = padraoDe(s.tipo);
   /* os planos de ataque do aluno, pro "usou qual plano?" do rola */
   const todosOsPlanos = useLiveQuery(() => db.attackPlans.toArray(), [], []) || [];
@@ -2101,7 +2113,7 @@ function EditorTreino({ s, setS, rolas, setRolas, rolaFoco = null, partners, pos
           </button>
           {s.academiaId && !ehPadrao && (
             <button
-              type="button" className="btn ghost xs" style={{ alignSelf: 'flex-start' }}
+              type="button" className="btn ghost xs" style={{ alignSelf: 'flex-start', whiteSpace: 'normal', textAlign: 'left' }}
               onClick={() => {
                 onSalvarPadrao(s.tipo, { academiaId: s.academiaId, professorId: s.professorId || null, duracao: Number(s.duracao) || 90 });
                 setTrocando(false);
@@ -2111,6 +2123,8 @@ function EditorTreino({ s, setS, rolas, setRolas, rolaFoco = null, partners, pos
             </button>
           )}
         </>
+      ) : carregandoAcademias ? (
+        <p className="micro muted">Carregando suas academias…</p>
       ) : (
         <button type="button" className="valida atencao brilha" onClick={() => setCadastro('academia')} style={{ width: '100%', textAlign: 'left' }}>
           <Building2 size={15} className="valida-ico" style={{ color: 'var(--roar)' }} />

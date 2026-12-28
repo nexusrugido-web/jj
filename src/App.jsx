@@ -378,10 +378,19 @@ export default function App() {
     return () => data?.subscription?.unsubscribe?.();
   }, []);
 
-  useEffect(() => onSync((st) => {
-    setSync(st);
-    if (st.ultimo && !st.rodando) limparDuplicados().catch(() => {});
-  }), []);
+  /* transição: o aviso da sincronização espera o toque da pessoa, não o contrário */
+  useEffect(() => onSync((st) => startTransition(() => setSync(st))), []);
+
+  /* o registro do treino e o cadastro de academia baixam antes do toque: na
+     internet lenta o primeiro toque não respondia, e sem internet nem abria */
+  useEffect(() => {
+    if (!pronto) return undefined;
+    const t = setTimeout(() => {
+      import('./pages/Treinos').catch(() => {});
+      import('./pages/Parceiros').catch(() => {});
+    }, 2000);
+    return () => clearTimeout(t);
+  }, [pronto]);
 
   /* ---------- rotas ---------- */
   useEffect(() => {

@@ -451,7 +451,7 @@ export default function Onboarding({ settings, salvarSettings, acesso, onPronto 
                     <div><span className="num">≈ {p.horas}h</span><small>de tatame</small></div>
                   </div>
                   <p className="micro muted" style={{ marginTop: 8, marginLeft: 29, lineHeight: 1.6 }}>
-                    A conta sai do seu ritmo: {perfil.frequencia}x por semana nas {p.semanas} semanas que faltam, com treinos de {duracao}.
+                    A conta sai do seu ritmo: {perfil.frequencia}x por semana {p.semanas === 1 ? 'na semana que falta' : `nas ${p.semanas} semanas que faltam`}, com treinos de {duracao}.
                     Mudou o ritmo, a meta acompanha.
                   </p>
                 </button>

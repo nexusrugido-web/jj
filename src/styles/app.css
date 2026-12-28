@@ -275,6 +275,7 @@ h1, h2, h3, h4 { font-family: var(--display); font-weight: 700; letter-spacing: 
   transition: all 0.18s var(--ease); white-space: nowrap;
 }
 .btn:hover { background: var(--seam); border-color: var(--dimmer); }
+.btn > .lucide { flex: none; }
 .btn:active { transform: scale(0.97); }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 

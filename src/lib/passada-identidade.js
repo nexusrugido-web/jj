@@ -33,6 +33,7 @@ const TABELAS = ['rolls', 'attackPlans', 'goals', 'techniques'];
 
 /* comFila: grava a fila junto (padrão: só com a nuvem ligada, como enfileirar) */
 export async function aplicarIdentidadeUmaVez({ comFila = supabaseConfigurado } = {}) {
+  if ((await db.meta.get(MARCA_IDENTIDADE))?.value) return { jaFeita: true }; // sem travar as tabelas
   return db.transaction('rw', ...TABELAS.map((t) => db[t]), db.outbox, db.meta, async (tx) => {
     tx.semFila = true;
     if ((await db.meta.get(MARCA_IDENTIDADE))?.value) return { jaFeita: true };

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Plus, Users, Trash2, Pencil, Check, Building2, GraduationCap,
@@ -285,15 +285,23 @@ const vazioA = () => ({ nome: '', cidade: '', equipe: '', notas: '' });
 export function SheetAcademia({ aberto, inicial = null, titulo, texto = null, onClose, onSalva }) {
   const toast = useToast();
   const [edit, setEdit] = useState(vazioA());
+  const gravando = useRef(false); // toque duplo não cadastra duas
   useEffect(() => { if (aberto) setEdit(inicial ? { ...inicial } : vazioA()); }, [aberto]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function salvar() {
     if (!edit.nome.trim()) return toast('Coloca o nome da academia', 'err');
-    let id = edit.id;
-    if (id) await db.academies.put(edit);
-    else id = Number(await db.academies.add({ ...edit, nome: edit.nome.trim(), arquivada: 0, criadoEm: Date.now() }));
-    toast('Academia salva');
-    onSalva?.(id);
+    if (gravando.current) return;
+    gravando.current = true;
+    try {
+      let id = edit.id;
+      if (id) await db.academies.put(edit);
+      else id = Number(await db.academies.add({ ...edit, nome: edit.nome.trim(), arquivada: 0, criadoEm: Date.now() }));
+      toast('Academia salva');
+      onSalva?.(id);
+    } catch (e) {
+      console.error('[cadastro]', e);
+      toast('Não consegui salvar. Tente de novo.', 'err');
+    } finally { gravando.current = false; }
   }
 
   return (
@@ -401,6 +409,7 @@ export function SheetProfessor({ aberto, inicial = null, academiaId = null, onCl
   const academias = useLiveQuery(() => db.academies.filter((a) => !a.arquivada).toArray(), [], []) || [];
   const professores = useLiveQuery(() => db.professors.filter((p) => !p.arquivada).toArray(), [], []) || [];
   const [edit, setEdit] = useState(vazioProf(academiaId));
+  const gravando = useRef(false);
   useEffect(() => { if (aberto) setEdit(inicial ? { ...inicial } : vazioProf(academiaId)); }, [aberto]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function salvar() {
@@ -413,11 +422,18 @@ export function SheetProfessor({ aberto, inicial = null, academiaId = null, onCl
       const onde = academias.find((a) => a.id === jaExiste.academiaId)?.nome || 'outra academia';
       return toast(`"${edit.nome}" já está cadastrado em ${onde}`, 'err');
     }
-    let id = edit.id;
-    if (id) await db.professors.put(edit);
-    else id = Number(await db.professors.add({ ...edit, arquivada: 0, criadoEm: Date.now() }));
-    toast('Professor salvo');
-    onSalva?.(id);
+    if (gravando.current) return;
+    gravando.current = true;
+    try {
+      let id = edit.id;
+      if (id) await db.professors.put(edit);
+      else id = Number(await db.professors.add({ ...edit, arquivada: 0, criadoEm: Date.now() }));
+      toast('Professor salvo');
+      onSalva?.(id);
+    } catch (e) {
+      console.error('[cadastro]', e);
+      toast('Não consegui salvar. Tente de novo.', 'err');
+    } finally { gravando.current = false; }
   }
 
   return (
