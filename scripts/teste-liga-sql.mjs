@@ -37,6 +37,10 @@ await pg.exec(minimo.slice(deMin, minimo.indexOf('$$;', deMin) + 3));
 await pg.exec(funcao(await ler('35-liga-lesao.sql'), 'fechar_semana'));
 if (antigo) await pg.exec(funcao(await ler('sala.sql'), 'colocar_na_liga'));
 else { const novo = await ler('75-liga-grupos.sql'); await pg.exec(novo); await pg.exec(novo); }
+/* `--sem-76`: a regra de antes da vaga passar adiante, pra ver os casos dela falharem */
+const novo76 = await ler('76-liga-vaga-e-grupo-pequeno.sql');
+if (process.argv.includes('--sem-76')) await pg.exec('create function juntar_grupos_pequenos(d date) returns int language sql as $$ select 0 $$');
+else { await pg.exec(novo76); await pg.exec(novo76); }
 
 let falhas = 0;
 const ok = (nome, bom, veio = '') => { if (!bom) falhas++; console.log(`${bom ? 'ok   ' : 'FALHA'} ${nome}${bom ? '' : `: veio ${JSON.stringify(veio)}`}`); };
@@ -106,6 +110,50 @@ ok('7 pessoas: em cada grupo, um sobe pro Nacional e um desce pra Academia', por
   x[0].resultado === 'subiu' && x[0].divisao_depois === 'roxa' && x.at(-1).resultado === 'desceu' && x.at(-1).divisao_depois === 'branca'
   && x.slice(1, -1).every((y) => y.resultado === 'ficou')), fim);
 ok('semana fechada não recebe mais ninguém', (await pessoa(8), (await entra(8)).rows[0].colocar_na_liga === null));
+
+/* ---------- 76: a vaga passa pro primeiro que pode subir ---------- */
+/* cada pessoa: [divisão, pontos, lesionada] ; devolve o resultado na ordem dada */
+const fecha = async (pessoas) => {
+  await limpar();
+  for (const [i, [div]] of pessoas.entries()) { await pessoa(i + 1, div); await entra(i + 1); }
+  for (const [i, [, xp, lesao]] of pessoas.entries()) {
+    await pg.query('update liga_membro set xp_semana = $2 where user_id = $1', [uid(i + 1), xp]);
+    if (lesao) await pg.query("update perfil set lesao_desde = '2026-12-20' where user_id = $1", [uid(i + 1)]);
+  }
+  await pg.exec('select * from fechar_semana()');
+  return (await linhas('select m.resultado, t.divisao from liga_membro m join total_xp t using (user_id) order by m.user_id')).map((x) => `${x.resultado}:${x.divisao}`);
+};
+const igual = (nome, veio, quer) => ok(nome, JSON.stringify(veio) === JSON.stringify(quer), veio);
+igual('1º no Mundial: a vaga passa pro 2º', await fecha([['preta', 300], ['azul', 200], ['azul', 150], ['azul', 10]]), ['ficou:preta', 'subiu:roxa', 'ficou:azul', 'desceu:branca']);
+igual('1º lesionado: a vaga passa e ele fica protegido', await fecha([['azul', 300, true], ['azul', 200], ['azul', 150], ['azul', 10]]), ['protegido:azul', 'subiu:roxa', 'ficou:azul', 'desceu:branca']);
+igual('1º sem o mínimo da divisão dele: sobe o 2º, que tem o da sua', await fecha([['marrom', 150], ['branca', 90], ['branca', 60], ['branca', 10]]), ['ficou:marrom', 'subiu:azul', 'ficou:branca', 'ficou:branca']);
+igual('ninguém com o mínimo: ninguém sobe', await fecha([['preta', 300], ['azul', 100], ['azul', 90], ['azul', 10]]), ['ficou:preta', 'ficou:azul', 'ficou:azul', 'desceu:branca']);
+igual('1º que pode subir continua subindo, e só ele', await fecha([['azul', 300], ['azul', 200], ['azul', 150], ['azul', 10]]), ['subiu:roxa', 'ficou:azul', 'ficou:azul', 'desceu:branca']);
+igual('o último pega a vaga: sobe e não desce', await fecha([['preta', 300], ['preta', 250], ['azul', 200]]), ['ficou:preta', 'ficou:preta', 'subiu:roxa']);
+ok('quem subiu ganha os 30 pontos uma vez só', (await linhas("select 1 from pontos where evento = 'divisao'")).length === 1);
+
+/* ---------- 76: grupo de 1 ou 2 se junta ao mais próximo ---------- */
+await limpar();
+for (let n = 1; n <= 24; n++) { await pessoa(n, n % 2 ? 'branca' : 'marrom'); await entra(n, '2026-12-14'); }
+for (const n of [1, 3, 5, 7, 2]) await entra(n); // 4 da Academia e só 1 do Pan nesta semana
+await pg.exec("update liga_membro set xp_semana = right(user_id::text, 2)::int");
+const juntar = async () => (await linhas("select juntar_grupos_pequenos('2026-12-21') as n"))[0].n;
+ok('uma divisão com uma pessoa só: o grupo se junta', (await grupos()).length === 2 && await juntar() === 1, await grupos());
+g = await grupos();
+ok('fica um grupo de 5, que vale, com os pontos de cada um', g.length === 1 && g[0].n === 5 && (await linhas("select sum(xp_semana)::int as s from liga_membro m join liga l on l.id = m.liga_id where l.semana = '2026-12-21'"))[0].s === 18, g);
+ok('rodar de novo não mexe em nada', await juntar() === 0);
+await pessoa(30, 'marrom'); await entra(30); await juntar(); g = await grupos();
+ok('quem chega depois também entra no grupo', g.length === 1 && g[0].n === 6, g);
+await limpar(); await pessoa(1); await entra(1); await pessoa(2); await entra(2);
+ok('só 2 pessoas na liga: não tem com quem juntar, e não trava', await juntar() === 0 && (await grupos())[0].n === 2);
+await pg.exec("insert into liga(semana, divisao, sala_id) values ('2026-12-21', 'branca', 7)");
+await pessoa(3); await pg.query('insert into liga_membro(liga_id, user_id) select max(id), $1 from liga', [uid(3)]);
+ok('a sala não recebe nem perde ninguém', await juntar() === 0);
+await limpar();
+for (let n = 1; n <= 24; n++) { await pessoa(n, n % 2 ? 'branca' : 'marrom'); await entra(n, '2026-12-14'); }
+for (const n of [1, 3, 5, 2]) await entra(n);
+await pg.exec("insert into liga_fechamento values ('2026-12-21', 0, 0)");
+ok('semana fechada não muda', await juntar() === 0 && (await grupos()).length === 2);
 
 console.log(falhas ? `\n${falhas} falha(s)` : '\ntudo certo');
 process.exit(falhas ? 1 : 0);

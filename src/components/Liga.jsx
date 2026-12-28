@@ -12,7 +12,7 @@ import { ajusteDe } from '../lib/ajustes';
 import { sincronizar } from '../lib/sync';
 import {
   subirPraLiga, corteDoGrupo, nomeCurto, DIVISOES_LIGA, relogioDaLiga, faltaTexto, resultadoEmPalavras,
-  MINIMO_DO_GRUPO, minimoPraSubir, praDivisao, naDivisao, nomeDivisao, ORDEM_DIVISOES, MINIMO_PRA_SUBIR,
+  MINIMO_DO_GRUPO, minimoPraSubir, podeSubir, praDivisao, naDivisao, nomeDivisao, ORDEM_DIVISOES, MINIMO_PRA_SUBIR,
   beneficiosDa, progressoPraSubir, buscarMinhaDivisao, useMinhaDivisao, molduraDe, BONUS_DE_SUBIR,
 } from '../lib/liga';
 import { db, getMeta, setMeta } from '../db/db';
@@ -235,7 +235,7 @@ function BarraPraSubir({ divisao, xp = 0, posicao = null, total = 0, onAbrir }) 
   const lugar = sobem === 1 ? 'em 1º' : `entre os ${sobem} primeiros`;
   const cond = [
     { ok: p.pontosOk, sim: `${p.minimo} pontos`, nao: `faltam ${p.falta} pts` },
-    { ok: p.lugarOk, sim: lugar, nao: `terminar ${lugar}` },
+    { ok: p.lugarOk, sim: 'na vaga de subir', nao: `terminar ${lugar}` },
     { ok: p.grupoOk, sim: 'grupo valendo', nao: `grupo de ${MINIMO_DO_GRUPO}+` },
   ];
   return (
@@ -324,7 +324,7 @@ function AsDivisoes({ aberto, onClose, atual = 'branca', melhor = null, xp = 0, 
         <div className="valida">
           <Shield size={15} className="valida-ico" style={{ color: 'var(--dim)' }} />
           <p className="micro muted" style={{ lineHeight: 1.6 }}>
-            Grupo de 2 não sobe nem desce ninguém, e terminar em 1º sem o mínimo de pontos mantém você onde está.
+            Grupo de 2 não sobe nem desce ninguém, e terminar em 1º sem o mínimo de pontos mantém você onde está: a vaga passa pro próximo que puder subir.
             Com lesão que impede o treino marcada em Lesões, você não sobe nem desce enquanto ela estiver aberta.
           </p>
         </div>
@@ -568,16 +568,19 @@ export default function Liga({ compacto = false }) {
      cabeçalho mostra a sua, e a etiqueta só aparece em quem é de outra */
   const minhaDiv = eu?.divisao_pessoa || divisao;
   const misturado = linhas.some((l) => (l.divisao_pessoa || divisao) !== minhaDiv);
+  const sobemAgora = new Set(linhas.filter((l) => podeSubir(l, lesionado)).slice(0, sobem).map((l) => l.user_id));
+  /* o meu lugar na fila da vaga: na minha frente, só quem pode subir */
+  const minhaVaga = eu ? linhas.slice(0, linhas.indexOf(eu)).filter((l) => podeSubir(l)).length + 1 : null;
   const acimaDeMim = eu ? linhas.filter((l) => l.xp_semana > eu.xp_semana) : [];
   /* quem está na zona de subir ou de descer, igual no pódio e na lista.
      Subir pede também o mínimo de pontos da divisão da pessoa. */
   const marca = (l) => {
     const div = l.divisao_pessoa || divisao;
-    const min = minimoPraSubir(div);
     const pausado = l.sou_eu && lesionado;
+    const sobe = sobemAgora.has(l.user_id);
     return {
-      sobe: !pausado && valendo && l.posicao <= sobem && min != null && l.xp_semana >= min,
-      desce: !pausado && valendo && descem > 0 && l.posicao > total - descem && div !== 'branca',
+      sobe,
+      desce: !sobe && !pausado && valendo && descem > 0 && l.posicao > total - descem && div !== 'branca',
     };
   };
   const meuMinimo = minimoPraSubir(minhaDiv);
@@ -630,7 +633,7 @@ export default function Liga({ compacto = false }) {
                 ? `Na frente, mas pra subir ${praDivisao(acima(minhaDiv))} precisa de ${meuMinimo} pontos. Faltam ${meuMinimo - eu.xp_semana}.`
                 : eu.posicao === 1
                 ? 'Na frente do grupo esta semana.'
-                : eu.posicao <= sobem
+                : sobemAgora.has(eu.user_id)
                   ? 'Na zona de subir de divisão.'
                   : acimaDeMim.length
                     ? `Faltam ${Math.min(...acimaDeMim.map((l) => l.xp_semana)) - eu.xp_semana + 1} pontos pra passar mais um.`
@@ -641,7 +644,7 @@ export default function Liga({ compacto = false }) {
         </div>
       )}
       {!compacto && eu && !lesionado && (
-        <BarraPraSubir divisao={minhaDiv} xp={eu.xp_semana} posicao={eu.posicao} total={total} onAbrir={() => setDivisoesAberto(true)} />
+        <BarraPraSubir divisao={minhaDiv} xp={eu.xp_semana} posicao={minhaVaga} total={total} onAbrir={() => setDivisoesAberto(true)} />
       )}
       </div>
       {eu && lesionado && (
@@ -660,6 +663,7 @@ export default function Liga({ compacto = false }) {
           <p className="micro muted" style={{ lineHeight: 1.6 }}>
             <b style={{ color: 'var(--chalk)' }}>Grupo de 2 ainda não vale subida.</b> A corrida conta os pontos, mas
             ninguém sobe nem desce de divisão com menos de {MINIMO_DO_GRUPO} pessoas. Quando a {MINIMO_DO_GRUPO}ª entrar, passa a valer.
+            A partir de sexta, o grupo pequeno se junta com outro, se tiver.
           </p>
         </div>
       )}
@@ -701,7 +705,7 @@ export default function Liga({ compacto = false }) {
       {!compacto && (
         <p className="micro muted" style={{ marginTop: 12, lineHeight: 1.65 }}>
           {!comecou
-            ? 'Grupo de uma pessoa só não corre: ninguém sobe nem desce enquanto você estiver sozinho.'
+            ? 'Grupo de uma pessoa só não corre: ninguém sobe nem desce enquanto você estiver sozinho. A partir de sexta, você entra em outro grupo, se tiver.'
             : !valendo
             ? 'A semana fecha segunda ao meio-dia, e o treino de domingo registrado até lá ainda conta.'
             : <>
@@ -712,6 +716,7 @@ export default function Liga({ compacto = false }) {
                 {descem
                   ? (descem === 1 ? ', e o último desce.' : `, e os ${descem} últimos descem.`)
                   : '. Com o grupo deste tamanho, ninguém desce.'}
+                {' '}Se quem está na frente não puder subir, a vaga passa pro próximo.
                 {misturado ? ' Cada um sobe ou desce a partir da própria divisão, com o mínimo de pontos dela.' : ''}
               </>}
           {comecou && ' Toque em alguém pra ver o perfil.'}

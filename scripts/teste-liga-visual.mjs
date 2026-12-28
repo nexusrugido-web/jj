@@ -32,6 +32,7 @@ const grupo = (pessoas, eu) => pessoas.map(([nome, xp, div], i) => ({
 }));
 const CASOS = {
   seis: { liga: grupo([['Rafael M.', 214, 'azul'], ['Teste', 151, 'azul'], ['Maria Fernanda de A.', 96, 'azul'], ['João P.', 60, 'azul'], ['Bia', 32, 'azul'], ['Anônimo', 12, 'azul']], 1), divisao: 'azul' },
+  mundial: { liga: grupo([['Rafael M.', 300, 'preta'], ['Teste', 151, 'azul'], ['Bia', 32, 'azul'], ['João P.', 12, 'azul']], 1), divisao: 'azul' },
   sozinho: { liga: grupo([['Teste', 32, 'branca']], 0), divisao: 'branca' },
   semgrupo: { liga: [], divisao: 'branca', passada: { semana: '2026-12-14', fechada: true, posicao: 1, total: 5, xp: 180, resultado: 'subiu', divisao_antes: 'branca', divisao_depois: 'azul', em_sala: false, podio: [{ nome: 'Teste', xp: 180, posicao: 1, sou_eu: true }, { nome: 'Rafael M.', xp: 120, posicao: 2 }, { nome: 'Bia', xp: 80, posicao: 3 }] } },
 };
@@ -95,6 +96,9 @@ async function conferir(nome, caso, largura) {
     await foto(p, 'divisoes');
     const s = await passa(p);
     ok('a escada das divisões cabe na tela', !s.length, s);
+  }
+  if (nome === 'mundial') {
+    ok(`mundial em ${largura}px: a vaga é minha, em 2º`, await p.getByText('na vaga de subir').isVisible() && (await p.getByText('sobe', { exact: true }).count()) === 1);
   }
   await p.context().close();
 }

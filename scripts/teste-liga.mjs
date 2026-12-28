@@ -9,7 +9,7 @@ register('./como-vite.mjs', import.meta.url);
    mesmas contas, e o nome que a pessoa vê antes de salvar é o
    mesmo que o servidor monta.
    ============================================================ */
-const { corteDoGrupo, nomeCurto, relogioDaLiga, faltaTexto, resultadoEmPalavras, praDivisao, naDivisao, progressoPraSubir, beneficiosDa, escudosDaDivisao } = await import('../src/lib/liga.js');
+const { corteDoGrupo, podeSubir, nomeCurto, relogioDaLiga, faltaTexto, resultadoEmPalavras, praDivisao, naDivisao, progressoPraSubir, beneficiosDa, escudosDaDivisao } = await import('../src/lib/liga.js');
 const { hoje, addDias, dataLocal } = await import('../src/lib/utils.js');
 const { semanaDe, checarConsistencia } = await import('../src/lib/xp.js');
 
@@ -25,6 +25,9 @@ ok('dois: ninguém sobe nem desce (só vale com 3 ou mais)', corteDoGrupo(2), { 
 ok('três: um sobe, um desce', corteDoGrupo(3), { sobem: 1, descem: 1 });
 ok('cinco: um sobe, um desce', corteDoGrupo(5), { sobem: 1, descem: 1 });
 ok('seis: dois sobem, dois descem', corteDoGrupo(6), { sobem: 2, descem: 2 });
+ok('Mundial, sem o mínimo e eu lesionado não gastam a vaga', [
+  { divisao_pessoa: 'preta', xp_semana: 300 }, { divisao_pessoa: 'azul', xp_semana: 100 }, { divisao_pessoa: 'azul', xp_semana: 150, sou_eu: true }, { divisao_pessoa: 'branca', xp_semana: 90 },
+].map((l) => podeSubir(l, true)), [false, false, false, true]);
 ok('dez: o corte do painel (3)', corteDoGrupo(10), { sobem: 3, descem: 3 });
 ok('o corte do painel é o teto', corteDoGrupo(30, 2), { sobem: 2, descem: 2 });
 

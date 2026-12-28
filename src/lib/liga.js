@@ -228,7 +228,7 @@ async function subir() {
 /* ============================================================
    AS REGRAS QUE A TELA ESPELHA
 
-   Iguais às do fechamento no servidor (supabase/liga-resultado.sql):
+   Iguais às do fechamento no servidor (supabase/76-liga-vaga-e-grupo-pequeno.sql):
    o corte do painel, mas nunca mais que um terço do grupo. A subida
    e a descida só valem com 3 ou mais: com 2, se o outro sumia, o
    primeiro subia com qualquer ponto. Com 3 a 5, um sobe e um desce.
@@ -246,6 +246,14 @@ export function corteDoGrupo(n, corte = 3) {
    Uma semana cheia rende uns 250 pontos. */
 export const MINIMO_PRA_SUBIR = { branca: 80, azul: 120, roxa: 170, marrom: 220 };
 export const minimoPraSubir = (div) => MINIMO_PRA_SUBIR[div] ?? null;
+
+/* a vaga é do primeiro que PODE subir (o mesmo do servidor, SQL 76): quem
+   está no Mundial ou sem o mínimo não gasta a vaga. A lesão dos outros é
+   dado de saúde e não chega aqui: só a minha entra na conta. */
+export const podeSubir = (l, lesionado = false) => {
+  const min = minimoPraSubir(l.divisao_pessoa || l.divisao || 'branca');
+  return min != null && l.xp_semana >= min && !(l.sou_eu && lesionado);
+};
 
 /* "pra Academia", "pro Estadual": a divisão com o artigo certo */
 export const praDivisao = (id) => (id === 'branca' || !DIVISOES_LIGA[id] ? 'pra Academia' : `pro ${nomeDivisao(id)}`);
