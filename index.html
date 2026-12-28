@@ -92,7 +92,7 @@
           if (ultimoErro) document.getElementById('socorro-erro').textContent = ultimoErro;
         }, 4500);
 
-        window.__appSubiu = function () { clearTimeout(relogio); };
+        window.__appSubiu = function () { clearTimeout(relogio); document.getElementById('socorro').style.display = 'none'; };
 
         document.getElementById('btn-socorro').addEventListener('click', function () {
           var pronto = function () { location.reload(true); };

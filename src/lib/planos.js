@@ -1006,6 +1006,23 @@ export function taxaPorTipo(plano, rolls = [], partners = [], destinoDe = () => 
   return conta;
 }
 
+/* ---------- o que treinar depois do rola ----------
+   Pelo que a pessoa respondeu na última peça: o próximo golpe do plano
+   por aquele caminho; sem continuação, a própria peça que não entrou.
+   Sem resposta, peça que saiu do plano ou plano que chegou ao fim: null. */
+const O_QUE_HOUVE = { encaixou: 'Deu certo', defendeu: 'Ele defendeu', escapou: 'Ele escapou', naoReagiu: 'Ele não reagiu', impediu: 'Ele não deixou' };
+export function proximoTreino(plano, rp) {
+  const via = rp?.encaixou ? 'encaixou' : rp?.parou;
+  const peca = pecaDoRola(plano, { plano: rp });
+  if (!O_QUE_HOUVE[via] || !peca || peca.saiu) return null;
+  const c = correnteDoPlano(plano);
+  const seguem = ligacoesDo(c.passos, c.ligacoes).filter((l) => l.de === peca.id && l.via === via)
+    .map((l) => ({ lig: l.id, golpe: c.passos.find((x) => x.id === l.para && tipoDe(x) !== 'situacao')?.golpe })).filter((x) => x.golpe);
+  const prox = seguem.find((x) => x.lig === rp.saida) || seguem[0];
+  if (!prox && via === 'encaixou') return null;
+  return { treinar: prox?.golpe || peca.golpe, motivo: `${O_QUE_HOUVE[via]}: ${peca.golpe}. ${prox ? 'O plano segue por aqui.' : 'Vale repetir no próximo treino.'}` };
+}
+
 /* ---------- rodízio por parceiro ----------
    O último plano que você usou contra ele, e o próximo: o seu plano
    usado há mais tempo contra ele (nunca usado vem primeiro), com

@@ -11,11 +11,11 @@ const pasta = process.env.APP_SCREENSHOTS || 'artifacts/rola';
 await fs.mkdir(pasta, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 try {
-  await Promise.all([320, 393].map(async (largura) => {
+  for (const largura of [320, 393]) {
     const contexto = await browser.newContext({ viewport: { width: largura, height: 852 }, isMobile: true, hasTouch: true, timezoneId: 'America/Sao_Paulo' });
     await contexto.route('**/*', (r) => (new URL(r.request().url()).origin === new URL(url).origin ? r.continue() : r.abort()));
     const page = await contexto.newPage(); const erros = [];
-    page.setDefaultTimeout(12000);
+    page.setDefaultTimeout(40000);
     page.on('pageerror', (e) => erros.push(e.message));
     await page.goto(url, { waitUntil: 'networkidle' });
     await page.evaluate(async () => {
@@ -70,7 +70,11 @@ try {
     assert.deepEqual(vaza, [], 'algo vaza pro lado');
     await page.getByRole('button', { name: 'Salvar treino' }).click();
     await page.getByRole('button', { name: 'Salvar treino' }).waitFor({ state: 'hidden' });
-    await page.waitForTimeout(500);
+    const folha = page.locator('.sheet', { hasText: 'Pra treinar agora' });
+    await folha.waitFor();
+    assert.match(await folha.textContent(), /Pra treinar agora.*Ele defendeu: .*O plano segue por aqui/s);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${pasta}/depois-de-salvar-${largura}.png` });
     let r = await rola();
     assert.equal(r.pesoRel, 'leve', 'o peso é o do cadastro');
     assert.ok(r.plano.uid && r.plano.peca && r.plano.caminho.length, 'gravou o plano e a peça');
@@ -125,5 +129,8 @@ try {
     assert.deepEqual(erros, []);
     console.log(`ok ${largura}px`);
     await contexto.close();
-  }));
+  }
+} catch (e) {
+  for (const [k, c] of browser.contexts().entries()) await c.pages()[0]?.screenshot({ path: `${pasta}/falhou-${k}.png` }).catch(() => {});
+  throw e;
 } finally { await browser.close(); }

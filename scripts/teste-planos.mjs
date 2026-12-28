@@ -1119,5 +1119,19 @@ ok('finta com nome de finalização não chega no objetivo', chegaNoObjetivo(cor
   ok('R7.4c taxa não mexe nos rolas', JSON.stringify(rolas) === antes, true);
 }
 
+/* o que treinar depois do rola, com os planos prontos de verdade */
+{
+  const { proximoTreino } = await import('../src/lib/planos.js');
+  const { PLANOS_ATAQUE } = { PLANOS_ATAQUE: Object.values(await import('../src/db/attackPlans.js')).find((x) => Array.isArray(x) && x.some((p) => p.slug === 'cg-trindade')) };
+  const tri = PLANOS_ATAQUE.find((p) => p.slug === 'cg-trindade');
+  const hip = PLANOS_ATAQUE.find((p) => p.slug === 'cg-hipbump-kimura');
+  const de = (p, peca, x) => proximoTreino(p, { peca, encaixou: false, ...x })?.treinar ?? null;
+  ok('próximo: defendeu o armlock, treine o triângulo', proximoTreino(tri, { peca: 'cgt1', parou: 'defendeu' }), { treinar: 'Triângulo', motivo: 'Ele defendeu: Armlock da guarda fechada. O plano segue por aqui.' });
+  ok('próximo: raspou, segue o armlock da montada', de(hip, 'chk0', { encaixou: true }), 'Armlock da montada');
+  ok('próximo: sem continuação, repete a peça', de(tri, 'cgt1', { parou: 'escapou' }), 'Armlock da guarda fechada');
+  ok('próximo: finalizou, sem dica', de(tri, 'cgt1', { encaixou: true }), null);
+  ok('próximo: sem resposta, sem peça ou sem plano, sem dica', [de(tri, 'cgt1', {}), de(tri, null, { parou: 'defendeu' }), de(null, 'cgt1', { parou: 'defendeu' })], [null, null, null]);
+}
+
 console.log(falhas ? `\n${falhas} falha(s)` : '\ntudo certo');
 process.exit(falhas ? 1 : 0);

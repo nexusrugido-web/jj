@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect, Suspense } from 'react';
 import { lazy } from '../lib/lazy';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { planosDaPessoa, meusPlanos, correnteDoPlano, subsDoPlano, juntarSubs, rodizio, pontosDoPlano, porPonto, tirarPontos, pontuouValido } from '../lib/planos';
+import { planosDaPessoa, meusPlanos, proximoTreino, correnteDoPlano, subsDoPlano, juntarSubs, rodizio, pontosDoPlano, porPonto, tirarPontos, pontuouValido } from '../lib/planos';
 import {
   Plus, Trash2, Pencil, NotebookPen, Timer, ChevronDown, ChevronRight, Copy, Check,
   MessageSquare, Building2, GraduationCap, Trophy, Weight, Mic, Users, History, ShieldAlert, CircleHelp, Route,
@@ -604,7 +604,13 @@ export default function Treinos() {
     let pontos = null;
     let temLesao = false;
     let metaFechada = null;
+    let dica = null;
     try {
+      /* o último rola com plano e resposta diz o que treinar em seguida */
+      if (rolasEdit.some((r) => r.plano?.uid)) {
+        const planos = await db.attackPlans.toArray();
+        dica = rolasEdit.map((r) => r.plano?.uid && proximoTreino(planos.find((x) => x.uid === r.plano.uid), r.plano)).filter(Boolean).at(-1) || null;
+      }
       temLesao = await fecharLesaoAberta();
       pontos = await premiar(s, id);
       metaFechada = await fecharMetaDoCampeonato(s);
@@ -613,11 +619,11 @@ export default function Treinos() {
     }
     /* a pergunta da lesão vem primeiro: duas folhas juntas se atropelam */
     if (!metaFechada && !temLesao && pontos && (pontos.total || pontos.faltas.length)) {
-      setResumo({ ...pontos, id });
+      setResumo({ ...pontos, id, dica });
       return;
     }
     toast(metaFechada ? `Campeonato registrado. Meta "${metaFechada}" concluída 🥋`
-      : pontos?.total ? `Treino salvo, +${pontos.total} pontos` : 'Treino salvo');
+      : pontos?.total ? `Treino salvo, +${pontos.total} pontos` : dica ? `Treino salvo. Pra treinar: ${dica.treinar}` : 'Treino salvo');
   }
 
   /* Quem marcou "não sei quanto tempo" e registrou um treino: o app
@@ -1042,6 +1048,13 @@ export default function Treinos() {
         }
       >
         <div className="col" style={{ gap: 8 }}>
+          {resumo?.dica && (
+            <div className="bloco-cor plano-rola" style={{ gap: 5, marginBottom: 6 }}>
+              <div className="bloco-cor-titulo"><Route size={15} /> Pra treinar agora</div>
+              <strong>{resumo.dica.treinar}</strong>
+              <p className="micro muted" style={{ lineHeight: 1.6 }}>{resumo.dica.motivo}</p>
+            </div>
+          )}
           {resumo?.ganhos.map((g) => <Linha key={g.texto} nome={g.texto} valor={`+${g.xp}`} tom="jade" />)}
           {resumo?.faltas.length > 0 && <div className="eyebrow" style={{ marginTop: 6 }}>dá pra ganhar mais</div>}
           {resumo?.faltas.map((f) => <Linha key={f.texto} nome={f.texto} valor={`+${f.xp}`} />)}
