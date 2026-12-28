@@ -93,6 +93,35 @@ try {
     await page.goto(`${url}/?go=treinos&novo=1`, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: /Adicionar rola/ }).first().click();
     await page.locator('.plano-rola').waitFor();
+
+    /* ponto pelo plano: um toque põe, outro tira, desmarcar o resultado tira; o da mão fica */
+    await plano.getByRole('button', { name: 'Hip bump, kimura e guilhotina' }).click();
+    await passos.first().click();
+    const deuCerto = plano.locator('.plano-passos .chip').first();
+    const ponto = plano.getByRole('button', { name: /^Raspagem \+2/ });
+    const meus = page.locator('.o-que-rolou .subs-bloco').first().locator('.subs-titulo .num');
+    assert.equal(await ponto.count(), 0, 'sem resultado não pergunta ponto');
+    await deuCerto.click();
+    assert.equal(await meus.textContent(), '0 pts', 'o ponto nunca entra sozinho');
+    await ponto.click(); assert.equal(await meus.textContent(), '2 pts');
+    await ponto.click(); assert.equal(await meus.textContent(), '0 pts', 'tocar de novo tira');
+    await ponto.click(); await foto(plano, 'plano-ponto');
+    await deuCerto.click(); assert.equal(await meus.textContent(), '0 pts', 'desmarcar o resultado tira o ponto');
+    await deuCerto.click(); await ponto.click();
+    /* contar a luta depois não duplica nem perde o ponto */
+    await plano.getByRole('button', { name: 'Continuar a luta' }).click();
+    await page.getByRole('button', { name: 'Desfazer' }).click();
+    await page.getByRole('button', { name: 'Voltar pro treino' }).click();
+    assert.equal(await meus.textContent(), '0 pts', 'desfazer o resultado na luta deixou o ponto órfão');
+    await plano.getByRole('button', { name: 'Continuar a luta' }).click();
+    await page.locator('.fluxo-agora .fluxo-opcao').first().click();
+    await page.locator('.fluxo-pontos').getByRole('button', { name: /Raspagem/ }).click();
+    await page.getByRole('button', { name: 'Voltar pro treino' }).click();
+    await page.getByRole('button', { name: 'Salvar treino' }).click();
+    await page.getByRole('button', { name: 'Salvar treino' }).waitFor({ state: 'hidden' });
+    await page.waitForTimeout(500);
+    r = await rola();
+    assert.deepEqual([r.ptsMeus, r.linha.pontuou.length], [['raspagem'], 1], 'o ponto entra uma vez só');
     assert.deepEqual(erros, []);
     console.log(`ok ${largura}px`);
     await contexto.close();

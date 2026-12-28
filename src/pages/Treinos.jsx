@@ -1507,7 +1507,7 @@ function EditorTreino({ s, setS, carregandoAcademias = false, rolas, setRolas, r
   const abrirLinha = (i) => {
     const r = rolas[i];
     const plano = planoDe(r.plano?.uid);
-    setLinhaAberta({ i, semente: !temLinha(r) && plano ? linhaDoPlanoAntigo(plano, r.plano) : null });
+    setLinhaAberta({ i, semente: !temLinha(r) && plano ? linhaDoPlanoAntigo(plano, r.plano, techniques) : null });
   };
   const linhaDe = (i) => rolas[i]?.linha || (linhaAberta?.i === i && linhaAberta.semente) || linhaVazia();
   const mudarLinha = (i, linha, base = rolas[i], extra = {}) => {
@@ -1541,6 +1541,18 @@ function EditorTreino({ s, setS, carregandoAcademias = false, rolas, setRolas, r
     }
     const n = porPonto(atual, x);
     const aplicar = () => setRola(i, { ptsMeus: n.ptsMeus, tecMeus: n.tecMeus, linha: { ...linha, pontuou: n.pontuou } });
+    if (x.nome) checarTecnica(x.nome, aplicar); else aplicar();
+  };
+  /* o mesmo toque no passo a passo do plano, sem linha: anota em r.plano */
+  const tocarPontoPlano = (i, x) => {
+    const r = rolas[i];
+    const atual = { ptsMeus: r.ptsMeus, tecMeus: r.tecMeus, pontuou: r.plano.pontuou };
+    const gravar = (n) => setRola(i, { ptsMeus: n.ptsMeus, tecMeus: n.tecMeus, plano: { ...r.plano, pontuou: n.pontuou } });
+    if (x.estado === 'meu') {
+      gravar(tirarPontos(atual, (r.plano.pontuou || []).filter((y) => y.ponto !== x.ponto || (y.nome || '') !== (x.nome || ''))));
+      return;
+    }
+    const aplicar = () => gravar(porPonto(atual, x));
     if (x.nome) checarTecnica(x.nome, aplicar); else aplicar();
   };
   /* A REGRA DA TÉCNICA: quando a regra não permite (faixa, idade, Gi ou
@@ -1666,7 +1678,7 @@ function EditorTreino({ s, setS, carregandoAcademias = false, rolas, setRolas, r
                     /* R7.5: a linha da luta no lugar do mapa. O cartão mostra o resumo e abre a linha;
                        o rola de antes da linha aparece pelo que ele já dizia */
                     const contada = temLinha(r);
-                    const antiga = !contada && plano && (r.plano?.peca || r.plano?.improviso) ? linhaDoPlanoAntigo(plano, r.plano) : null;
+                    const antiga = !contada && plano && (r.plano?.peca || r.plano?.improviso) ? linhaDoPlanoAntigo(plano, r.plano, techniques) : null;
                     const entrou = contada ? r.linha.entrou || [] : r.plano?.entrou || [];
                     /* quem nunca usou plano vê só uma linha; tocou, abre */
                     if (!usaPlanos && !r.plano && !contada && !r.semPlano && !planoAberto[i]) {
@@ -1691,7 +1703,8 @@ function EditorTreino({ s, setS, carregandoAcademias = false, rolas, setRolas, r
                             <Chip on={!plano && !!r.semPlano} onClick={naoUsei}>Não usei</Chip>
                           </div>
                         </div>
-                        {plano && !contada && <PassosDoPlano plano={plano} rp={r.plano} destinoDe={destinoDe} onMudar={(rp) => marcarPlano(i, rp)} />}
+                        {plano && !contada && <PassosDoPlano plano={plano} rp={r.plano} r={r} destinoDe={destinoDe} onMudar={(rp) => marcarPlano(i, rp)}
+                          onPonto={forma.lutas ? null : (x) => tocarPontoPlano(i, x)} />}
                         <div className="linha-abrir">
                           {(contada || r.plano?.improviso) && <ResumoDaLinha linha={contada ? r.linha : antiga} planoDe={planoDe} destinoDe={destinoDe} />}
                           <Btn variant="ghost" size="sm" icon={Route} onClick={() => abrirLinha(i)}>

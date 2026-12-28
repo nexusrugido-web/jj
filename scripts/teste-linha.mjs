@@ -280,6 +280,10 @@ let tres;
     const p = L.planoDaLinha(L.linhaDoPlanoAntigo(PLANO, rp), 'pl1', PLANO, destinoDe);
     ok(`13 antigo ${rp.peca}: mesma peça, caminho, encaixou, parou e saída`, [p.peca, p.caminho, p.encaixou, p.parou, p.saida], [rp.peca, rp.caminho, rp.encaixou, rp.parou, rp.saida]);
   }
+  {
+    const ant = L.linhaDoPlanoAntigo(PLANO, { uid: 'pl1', peca: 'arm', caminho: ['lPre', 'lFin', 'lArm'], encaixou: true, pontuou: [{ ponto: 'raspagem', nome: 'Armlock' }, { ponto: 'montada', nome: '' }] });
+    ok('13 antigo: o ponto da técnica vai pro passo dela, o da posição não', ant.pontuou, [{ ponto: 'raspagem', nome: 'Armlock', ev: ant.seqs[0].passos.at(-1).id }]);
+  }
   ok('13 antigo: cada peça do meio com a saída que a luta tomou', L.linhaDoPlanoAntigo(PLANO, casos[0]).seqs[0].passos.map((x) => `${x.peca}:${x.res}`), ['pre:feita', 'fin:reagiu', 'arm:defendeu', 'tri:defendeu']);
   const so = L.linhaDoPlanoAntigo(PLANO, { uid: 'pl1', peca: null, caminho: [], improviso: { nome: 'Americana', uid: null, encaixou: true }, entrou: ['Americana'] });
   ok('13 antigo só com improviso', [so.seqs[0].passos.map((x) => `${x.tec}:${x.res}`), so.entrou], [['Americana:encaixou'], ['Americana']]);

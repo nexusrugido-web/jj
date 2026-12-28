@@ -519,7 +519,7 @@ export function aplicarLinha(r, linha, { planoDe = () => null, destinoDe = () =>
    última com o resultado e o improviso no fim. "Não sei" o caminho:
    só a última peça. Começa na posição do plano (era o que o registro
    antigo perguntava). */
-export function linhaDoPlanoAntigo(plano, rp) {
+export function linhaDoPlanoAntigo(plano, rp, tecnicas = []) {
   const l = linhaVazia();
   if (!rp?.uid || (!rp.peca && !rp.improviso?.nome)) return l;
   const passos = [];
@@ -539,7 +539,14 @@ export function linhaDoPlanoAntigo(plano, rp) {
   }
   const im = rp.improviso;
   if (im?.nome) passos.push({ id: novoId(), quem: 'eu', tec: im.nome, tecUid: im.uid || null, res: im.encaixou ? 'encaixou' : '' });
-  return { ...l, seqs: [{ id: novoId(), inicio: { plano: true }, plano: rp.uid, passos }], entrou: [...(rp.entrou || [])] };
+  /* o ponto da técnica passa pro passo dela, e desfazer o passo tira ele.
+     O da posição (sem nome) fica nos lances como se marcado na mão: aqui
+     ninguém disse onde a luta ficou */
+  const pontuou = (rp.pontuou || []).flatMap((x) => {
+    const p = x.nome && passos.find((y) => y.res === 'encaixou' && nomeDoPasso(plano, y, tecnicas) === x.nome);
+    return p ? [{ ...x, ev: p.id }] : [];
+  });
+  return { ...l, seqs: [{ id: novoId(), inicio: { plano: true }, plano: rp.uid, passos }], entrou: [...(rp.entrou || [])], pontuou };
 }
 
 /* ---------- tentativas (medida nova, ao lado da do R7.3) ----------
