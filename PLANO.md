@@ -4,6 +4,15 @@ Ordem aprovada em 04/11/2026: Trilha A → B → C → D. Um commit por item.
 
 Decidido em 04/11/2026. Uma tarefa por vez; cada uma termina com `npm run check` verde, README atualizado e push.
 
+## Trilha P: planos de ataque ligados ao registro do rola (28/12/2026)
+Objetivo: quem nunca usou plano não é atrapalhado; quem quer usar aprende e registra em 3 toques. Uma tarefa por vez, cada uma publicada sozinha.
+Regra: o rola guarda um dado só (`r.plano`, ou `r.linha` quando conta a luta inteira). Nenhuma tarefa cria outro registro.
+1. → FEITO na 12-37. **Registro simples**: recolhido pra quem nunca usou plano; escolheu, aparece a sequência, "Até onde você chegou?" e "E como acabou?" (`PassosDoPlano.jsx`). "Contar a luta" fica pra quem quer detalhar. Verificar: `teste:rola-visual`.
+2. **Pontos no registro simples**: a peça que encaixou e pode valer ponto (raspagem, passagem, queda) mostra "Contou ponto?", como a linha da luta já faz. Arquivos: `PassosDoPlano.jsx`, `Treinos.jsx`. Verificar: ponto entra uma vez só e sai ao desmarcar.
+3. **Retorno depois de salvar**: uma frase com o próximo passo do plano ("Ele defendeu o armlock: treine o triângulo"), tirada do próprio plano. Verificar: só aparece com plano marcado e resposta dada.
+4. **Primeiro plano**: na tela Planos, quem nunca usou vê um plano indicado pra faixa e "Usar no próximo treino", que já vem marcado no registro. Verificar: conta nova chega ao rola com o plano em 2 toques.
+5. **Tela Planos mais leve**: rever textos e o mapa no celular, com print antes e depois. Verificar: `teste-planos-visual`.
+
 ## Trilha R: assunto e `contra` no Estudo e no motor (aprovada em 07/11/2026)
 Tudo na `frentes/base`. Nenhuma etapa mexe no Supabase. Decisões do dono em 07/11: (1) técnica sem família de mecânica confirmada, inclusive compressão, só gera relação "em geral" pela categoria; (2) os 14 assuntos **substituem** a organização de "Por tema", sem segunda taxonomia e sem descartar dado útil; (3) a contagem por SQL só de leitura é apresentada antes de rodar; (4) ordem R1 → R2 → R3 → R4 → R5, **uma etapa autorizada por vez**. Antes do R2 e do R3: relatório de pertinência pedagógica com o acervo real, revisado pelo dono.
 - **R1 → FEITO (07/11)**, aguarda validação do dono. Fonte de verdade da família de mecânica = `fam` do catálogo (contrato 4c). `defende`, `defesasContra` e `assuntosDaAula` em `assuntos.js`; `teste:assuntos` com 22 casos novos (categoria nunca vira família, nome nunca decide, a função recusa ler nome). SQL 62 de contagem (só leitura) gerado e conferido no PGlite. Validado pelo dono em 07/11.

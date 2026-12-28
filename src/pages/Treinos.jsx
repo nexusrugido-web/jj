@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect, Suspense } from 'react';
 import { lazy } from '../lib/lazy';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { planosDaPessoa, correnteDoPlano, subsDoPlano, juntarSubs, rodizio, pontosDoPlano, porPonto, tirarPontos, pontuouValido } from '../lib/planos';
+import { planosDaPessoa, meusPlanos, correnteDoPlano, subsDoPlano, juntarSubs, rodizio, pontosDoPlano, porPonto, tirarPontos, pontuouValido } from '../lib/planos';
 import {
   Plus, Trash2, Pencil, NotebookPen, Timer, ChevronDown, ChevronRight, Copy, Check,
   MessageSquare, Building2, GraduationCap, Trophy, Weight, Mic, Users, History, ShieldAlert, CircleHelp, Route,
@@ -36,6 +36,7 @@ import { avaliarTecnica, idadeDe, modalidadeDoTreino, FONTE_DA_REGRA } from '../
 import { divisaoDaIdade } from '../lib/idade';
 import '../styles/treino-rola.css';
 import LinhaDaLuta, { ResumoDaLinha } from '../components/LinhaDaLuta';
+import PassosDoPlano from '../components/PassosDoPlano';
 import { temLinha, linhaVazia, linhaDoPlanoAntigo, aplicarLinha, mudarPlano, validosNaLista } from '../lib/linha';
 import {
   ORGANIZACOES, DIVISOES, CATEGORIAS_PESO, resultadoPorId, ehPodio,
@@ -149,7 +150,7 @@ function notaDaSessao(s) {
 }
 
 /* a aba de parceiros, pra abrir por cima do treino sem perder o que foi preenchido */
-const AbaParceiros = lazy(() => import('./Parceiros').then((m) => ({ default: m.AbaParceiros })));
+const SheetParceiro = lazy(() => import('./Parceiros').then((m) => ({ default: m.SheetParceiro })));
 const SheetAcademia = lazy(() => import('./Parceiros').then((m) => ({ default: m.SheetAcademia })));
 const SheetProfessor = lazy(() => import('./Parceiros').then((m) => ({ default: m.SheetProfessor })));
 
@@ -1571,7 +1572,10 @@ function EditorTreino({ s, setS, carregandoAcademias = false, rolas, setRolas, r
     return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [seletor, setSeletor] = useState(null);
-  const [parceirosAberto, setParceirosAberto] = useState(false);
+  /* o cadastro completo do parceiro por cima do rola ({ i, parceiro }) */
+  const [novoParceiro, setNovoParceiro] = useState(null);
+  const [planoAberto, setPlanoAberto] = useState({});
+  const usaPlanos = meusPlanos(todosOsPlanos).length > 0 || rolasSalvos.some((r) => r.plano?.uid);
   const [ajudaPesoAberta, setAjudaPesoAberta] = useState(false);
   const [antesDeCompetir, setAntesDeCompetir] = useState(false);
 
@@ -1607,18 +1611,8 @@ function EditorTreino({ s, setS, carregandoAcademias = false, rolas, setRolas, r
      de ataque fica fora, logo antes do placar (R7.4a). */
   const corpoDaRola = (r, i) => (
                 <div className="col" style={{ padding: 12, gap: 12 }}>
-                  {!partners.length && !forma.lutas && (
-                    <button type="button" className="valida atencao" onClick={() => setParceirosAberto(true)} style={{ width: '100%', textAlign: 'left' }}>
-                      <Users size={15} className="valida-ico" style={{ color: 'var(--roar)' }} />
-                      <div>
-                        <div className="tiny" style={{ fontWeight: 600 }}>Cadastre seus parceiros</div>
-                        <p className="micro muted" style={{ marginTop: 3, lineHeight: 1.6 }}>
-                          Toque aqui. Com eles o app mostra contra quem você vence, e este treino fica esperando aberto.
-                        </p>
-                      </div>
-                    </button>
-                  )}
-                  {/* o parceiro: com quem e o peso dele, num bloco com cor própria */}
+                  {/* o parceiro: só o nome. O peso vem do cadastro dele; o adversário
+                      do campeonato não tem cadastro, por isso lá o peso é perguntado */}
                   <div className="bloco-cor parceiro">
                     <div className="bloco-cor-titulo"><Users size={15} /> {forma.lutas ? 'Contra quem' : 'Com quem foi'}</div>
                     {forma.lutas ? (
@@ -1627,22 +1621,15 @@ function EditorTreino({ s, setS, carregandoAcademias = false, rolas, setRolas, r
                         <Field label="Equipe dele"><Input value={r.equipeAdversario || ''} onChange={(e) => setRola(i, { equipeAdversario: e.target.value })} placeholder="Opcional" /></Field>
                       </div>
                     ) : (
-                      <>
-                        <ParceiroRapido
-                          valor={r.partnerId}
-                          partners={partners}
-                          recentes={parceirosRecentes}
-                          academias={academias}
-                          academiaId={s.academiaId}
-                          onNovaAcademia={() => setCadastro('academia')}
-                          onEscolher={(id) => {
-                            const peso = partners.find((p) => p.id === id)?.pesoRel;
-                            setRola(i, { partnerId: id, ...(peso && !r.pesoRel ? { pesoRel: peso } : {}) });
-                          }}
-                        />
-                      </>
+                      <ParceiroRapido
+                        valor={r.partnerId}
+                        partners={partners}
+                        recentes={parceirosRecentes}
+                        onNovo={() => setNovoParceiro({ i, parceiro: { academiaId: s.academiaId } })}
+                        onEscolher={(id) => setRola(i, { partnerId: id, pesoRel: partners.find((p) => p.id === id)?.pesoRel || null })}
+                      />
                     )}
-                    <div className="rola-peso">
+                    {forma.lutas && <div className="rola-peso">
                       <div className="rola-peso-cabecalho">
                         <span className="label">Peso dele em relação a você</span>
                         <button type="button" className="rola-peso-ajuda" aria-label="Entender como faixa e peso entram na evolução"
@@ -1661,7 +1648,7 @@ function EditorTreino({ s, setS, carregandoAcademias = false, rolas, setRolas, r
                         ))}
                       </div>
                       <p className="micro muted">Não sabe ou não lembra? Deixe sem marcar.</p>
-                    </div>
+                    </div>}
                   </div>
 
                   {/* R7.4a: o plano de ataque no fluxo principal, antes do placar. Opcional:
@@ -1681,6 +1668,16 @@ function EditorTreino({ s, setS, carregandoAcademias = false, rolas, setRolas, r
                     const contada = temLinha(r);
                     const antiga = !contada && plano && (r.plano?.peca || r.plano?.improviso) ? linhaDoPlanoAntigo(plano, r.plano) : null;
                     const entrou = contada ? r.linha.entrou || [] : r.plano?.entrou || [];
+                    /* quem nunca usou plano vê só uma linha; tocou, abre */
+                    if (!usaPlanos && !r.plano && !contada && !r.semPlano && !planoAberto[i]) {
+                      return (
+                        <button type="button" className="plano-convite" onClick={() => setPlanoAberto({ ...planoAberto, [i]: true })}>
+                          <Route size={16} />
+                          <span><strong>Usei um plano de ataque</strong><small>Uma sequência de golpes pensada antes do rola</small></span>
+                          <Plus size={16} />
+                        </button>
+                      );
+                    }
                     return (
                       <div className="bloco-cor plano-rola">
                         <div className="bloco-cor-titulo"><Route size={15} /> Plano de ataque</div>
@@ -1693,15 +1690,11 @@ function EditorTreino({ s, setS, carregandoAcademias = false, rolas, setRolas, r
                             )}
                             <Chip on={!plano && !!r.semPlano} onClick={naoUsei}>Não usei</Chip>
                           </div>
-                          {!plano && !r.semPlano && <p className="micro muted" style={{ marginTop: 6 }}>Opcional. É daqui que sai a taxa de acerto do plano.</p>}
                         </div>
+                        {plano && !contada && <PassosDoPlano plano={plano} rp={r.plano} destinoDe={destinoDe} onMudar={(rp) => marcarPlano(i, rp)} />}
                         <div className="linha-abrir">
-                          {contada || antiga ? <ResumoDaLinha linha={contada ? r.linha : antiga} planoDe={planoDe} destinoDe={destinoDe} /> : (
-                            <p className="micro muted" style={{ lineHeight: 1.6 }}>
-                              Conte {forma.lutas ? 'a luta' : 'o rola'} passo a passo: de onde começou, o que você tentou, o que ele fez e como acabou.
-                            </p>
-                          )}
-                          <Btn variant={contada || antiga ? 'contorno' : 'primary'} icon={Route} onClick={() => abrirLinha(i)}>
+                          {(contada || r.plano?.improviso) && <ResumoDaLinha linha={contada ? r.linha : antiga} planoDe={planoDe} destinoDe={destinoDe} />}
+                          <Btn variant="ghost" size="sm" icon={Route} onClick={() => abrirLinha(i)}>
                             {contada || antiga ? 'Continuar a luta' : 'Contar a luta'}
                           </Btn>
                         </div>
@@ -2015,13 +2008,12 @@ function EditorTreino({ s, setS, carregandoAcademias = false, rolas, setRolas, r
           )}
         </Sheet>
   
-        <Sheet aberto={parceirosAberto} onClose={() => setParceirosAberto(false)} titulo="Seus parceiros" subtitulo="cadastre e feche: o treino continua aqui">
-          {parceirosAberto && (
-            <Suspense fallback={<div className="entrada"><span className="brand-mark pulse" /></div>}>
-              <AbaParceiros />
-            </Suspense>
-          )}
-        </Sheet>
+        {novoParceiro && (
+          <Suspense fallback={null}>
+            <SheetParceiro parceiro={novoParceiro.parceiro} onClose={() => setNovoParceiro(null)}
+              onSalva={(p) => { setRola(novoParceiro.i, { partnerId: p.id, pesoRel: p.pesoRel || null }); setNovoParceiro(null); }} />
+          </Suspense>
+        )}
         <Sheet aberto={ajudaPesoAberta} onClose={() => setAjudaPesoAberta(false)} titulo="Por que perguntar faixa e peso?">
           <div className="col" style={{ gap: 12, lineHeight: 1.6 }}>
             <p className="tiny">O app usa esses dados como contexto do rola, não como medida oficial da sua habilidade.</p>
@@ -2164,7 +2156,7 @@ function EditorTreino({ s, setS, carregandoAcademias = false, rolas, setRolas, r
         </button>
       )}
 
-      <Field label="A aula foi de qual posição?" hint="Opcional. Escolhe a posição e as técnicas dela aparecem, é só tocar.">
+      <Field label="A aula foi de qual posição?">
         <PosicaoDaAula
           valor={s.focoPosicoes || []}
           foco={s.focoTecnicas || []}
@@ -2175,7 +2167,7 @@ function EditorTreino({ s, setS, carregandoAcademias = false, rolas, setRolas, r
         />
       </Field>
 
-      <Field label={forma.tecnicas} hint="Escolha uma técnica e marque como foi na aula. O registro aparece no seu histórico; dificuldades também orientam o que revisar em Estudo.">
+      <Field label={forma.tecnicas} hint="As que você marcar como difíceis voltam em Estudo pra revisar.">
         {maisTreinadas.length > 0 && (
           <div className="col" style={{ gap: 6, marginBottom: 8 }}>
             <span className="micro muted">As que você mais treina, é só tocar</span>

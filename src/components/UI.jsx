@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
-import { X, Check, AlertTriangle, Minus, Plus, Search, CalendarDays, Gem, ChevronDown, Building2 } from 'lucide-react';
+import { X, Check, AlertTriangle, Minus, Plus, Search, CalendarDays, Gem, ChevronDown } from 'lucide-react';
 import { useApp } from '../contexto';
 import { hoje, addDias, fmtData } from '../lib/utils';
 import { FAIXAS } from '../db/seed';
@@ -523,104 +523,9 @@ export function EscolhaChips({ valor, onChange, opcoes, permiteLimpar = true }) 
   );
 }
 
-/* ============================================================
-   PARCEIRO RÁPIDO
-
-   Nome e faixa, e segue o rola. O parceiro entra na academia do
-   treino; sem academia escolhida, o formulário pede uma das
-   cadastradas. Sem nenhuma, a academia vem antes, pelo cadastro
-   completo (onNovaAcademia abre o SheetAcademia do treino): nada
-   de academia nascendo só de um nome digitado aqui.
-   ============================================================ */
-export function ParceiroRapido({ valor, partners = [], recentes = [], onEscolher, academias = [], academiaId = null, onNovaAcademia }) {
-  const [criando, setCriando] = React.useState(false);
-  const [nome, setNome] = React.useState('');
-  const [faixa, setFaixa] = React.useState('');
-  const [acad, setAcad] = React.useState(null);
-  const doTreino = academias.find((a) => a.id === academiaId);
-  const acadEscolhida = doTreino?.id || acad;
-  const pronto = nome.trim() && acadEscolhida;
-  const [salvando, setSalvando] = React.useState(false);
-  const toast = useToast();
-
-  async function criar() {
-    const n = nome.trim();
-    if (!pronto) return;
-    setSalvando(true);
-    try {
-      const { db } = await import('../db/db');
-      const existe = partners.find((p) => p.nome.toLowerCase() === n.toLowerCase());
-      const id = existe ? existe.id : await db.partners.add({
-        nome: n, faixa: faixa || null, graus: 0, academiaId: acadEscolhida, pesoRel: null,
-        notas: '', criadoEm: Date.now(),
-      });
-      onEscolher(Number(id));
-      setCriando(false); setNome(''); setFaixa(''); setAcad(null);
-      if (!existe) toast(`${n} adicionado`);
-    } catch {
-      toast('Não consegui cadastrar o parceiro. Tente de novo.', 'err');
-    } finally {
-      setSalvando(false);
-    }
-  }
-
-  if (criando) {
-    return (
-      <div className="parceiro-rapido-form">
-        <div className="tiny" style={{ fontWeight: 700 }}>Novo parceiro</div>
-        <Input
-          value={nome}
-          onChange={(e) => setNome(e.target.value)}
-          placeholder="Nome ou apelido"
-          autoFocus
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); criar(); } }}
-        />
-        {doTreino ? (
-          <div className="micro muted">Entra na academia do treino: <b style={{ color: 'var(--chalk)' }}>{doTreino.nome}</b></div>
-        ) : academias.length ? (
-          <>
-            <div className="micro muted">Onde vocês treinam</div>
-            <div className="row wrap" style={{ gap: 6 }}>
-              {academias.map((a) => (
-                <button key={a.id} type="button" className={`chip ${acad === a.id ? 'on' : ''}`}
-                  style={{ minHeight: 36 }} onClick={() => setAcad(a.id)}>{a.nome}</button>
-              ))}
-            </div>
-          </>
-        ) : (
-          <button type="button" className="valida atencao brilha" onClick={onNovaAcademia} style={{ width: '100%', textAlign: 'left' }}>
-            <Building2 size={15} className="valida-ico" style={{ color: 'var(--roar)' }} />
-            <div style={{ flex: 1 }}>
-              <div className="tiny" style={{ fontWeight: 600 }}>Primeiro, a academia de vocês</div>
-              <p className="micro muted" style={{ marginTop: 3, lineHeight: 1.6 }}>
-                Toque aqui: nome, cidade e equipe. Depois o parceiro entra nela e o nome dele continua aqui.
-              </p>
-            </div>
-          </button>
-        )}
-        <div className="micro muted">Faixa dele, se você souber</div>
-        <div className="row wrap" style={{ gap: 6 }}>
-          {['', 'branca', 'azul', 'roxa', 'marrom', 'preta'].map((f) => (
-            <button
-              key={f || 'desconhecida'} type="button"
-              className={`chip ${faixa === f ? 'on' : ''}`}
-              style={{ minHeight: 36, textTransform: f ? 'capitalize' : 'none' }}
-              onClick={() => setFaixa(f)}
-            >{f || 'Não sei'}</button>
-          ))}
-        </div>
-        <div className="row" style={{ gap: 8 }}>
-          <Btn size="sm" variant="primary" onClick={criar} disabled={!pronto || salvando}>
-            Adicionar
-          </Btn>
-          <Btn size="sm" variant="ghost" onClick={() => { setCriando(false); setNome(''); }}>
-            Cancelar
-          </Btn>
-        </div>
-      </div>
-    );
-  }
-
+/* PARCEIRO RÁPIDO: os nomes num toque. "Novo" abre o cadastro
+   completo (SheetParceiro), que quem chama põe por cima do rola. */
+export function ParceiroRapido({ valor, partners = [], recentes = [], onEscolher, onNovo }) {
   /* os parceiros de sempre num toque; o resto fica no "Outro" */
   const porId = new Map(partners.map((p) => [p.id, p]));
   const chips = [...new Set([...(valor && porId.has(valor) ? [valor] : []), ...recentes])]
@@ -629,7 +534,7 @@ export function ParceiroRapido({ valor, partners = [], recentes = [], onEscolher
 
   if (!partners.length) {
     return (
-      <button type="button" className="parceiro-rapido-adicionar brilha" onClick={() => setCriando(true)}>
+      <button type="button" className="parceiro-rapido-adicionar brilha" onClick={onNovo}>
         <span className="parceiro-rapido-mais"><Plus size={16} /></span>
         <span className="parceiro-rapido-texto">
           <strong>Adicionar parceiro</strong>
@@ -646,7 +551,7 @@ export function ParceiroRapido({ valor, partners = [], recentes = [], onEscolher
           <button key={p.id} type="button" className={`chip ${valor === p.id ? 'on' : ''}`} aria-pressed={valor === p.id}
             onClick={() => onEscolher(valor === p.id ? null : p.id)}>{p.nome}</button>
         ))}
-        <button type="button" className="chip" onClick={() => setCriando(true)}><Plus size={13} /> Novo</button>
+        <button type="button" className="chip" onClick={onNovo}><Plus size={13} /> Novo</button>
       </div>
       {sobram.length > 0 && (
         <Select

@@ -91,17 +91,123 @@ function AlturaRelativa({ valor, onChange }) {
   );
 }
 
-/* também abre por cima do registro do treino, quando ainda não há parceiro */
-export function AbaParceiros() {
-  const { partners, rolls, sessions, settings, acesso } = useApp();
+/* o cadastro do parceiro: na aba Parceiros e por cima do rola. parceiro:
+   null fechado, com id edita, sem id é novo (academiaId já vem marcada).
+   onSalva recebe o parceiro gravado. */
+export function SheetParceiro({ parceiro, onClose, onSalva }) {
+  const { partners, settings } = useApp();
+  const toast = useToast();
+  const umToque = useUmToque();
+  const academias = useLiveQuery(() => db.academies.filter((a) => !a.arquivada).toArray(), [], []) || [];
+  const [edit, setEdit] = useState(null);
+  /* criando a academia no meio do cadastro: guarda o parceiro pela metade */
+  const [academiaPara, setAcademiaPara] = useState(null);
+
+  /* todo parceiro treina em alguma academia: sem nenhuma cadastrada, o
+     cadastro começa por ela. Com academia, já vem a de sempre. */
+  useEffect(() => {
+    setAcademiaPara(null);
+    setEdit(parceiro?.id ? { ...parceiro } : null);
+    if (!parceiro || parceiro.id) return undefined;
+    let vivo = true;
+    (async () => {
+      /* direto do banco: a lista da tela começa vazia */
+      const lista = await db.academies.filter((a) => !a.arquivada).toArray();
+      if (!vivo) return;
+      const padrao = lista.find((a) => a.id === parceiro.academiaId) || lista.find((a) => a.id === settings?.academiaPadraoId) || (lista.length === 1 ? lista[0] : null);
+      if (!lista.length) setAcademiaPara(vazioP());
+      else setEdit(vazioP(padrao?.id || null));
+    })();
+    return () => { vivo = false; };
+  }, [parceiro]); // eslint-disable-line react-hooks/exhaustive-deps
+  function outraAcademia() {
+    setAcademiaPara(edit);
+    setEdit(null);
+  }
+
+  async function salvar() {
+    const nome = edit.nome.trim();
+    if (!nome) return toast('Coloca um nome', 'err');
+    if (!edit.academiaId) return toast('Escolhe a academia dele', 'err');
+    if (!edit.id && partners.some((p) => p.academiaId === edit.academiaId && p.nome.trim().toLowerCase() === nome.toLowerCase())) {
+      return toast(`${nome} já está nos seus parceiros`, 'err');
+    }
+    if (!umToque()) return;
+    try {
+      let id = edit.id;
+      if (id) await db.partners.put(edit);
+      else id = Number(await db.partners.add({ ...edit, nome, arquivada: 0, criadoEm: Date.now() }));
+      toast('Parceiro salvo');
+      onSalva({ ...edit, id });
+    } catch (e) {
+      console.error('[cadastro]', e);
+      toast('Não consegui salvar. Tente de novo.', 'err');
+    }
+  }
+
+  return (
+    <>
+      <Sheet
+        aberto={!!edit} onClose={onClose}
+        titulo={edit?.id ? 'Editar parceiro' : 'Novo parceiro'}
+        footer={<><Btn variant="ghost" onClick={onClose}>Cancelar</Btn><Btn variant="primary" icon={Check} onClick={salvar}>Salvar</Btn></>}
+      >
+        {edit && (
+          <>
+            <Field label="Onde vocês treinam">
+              <div className="row wrap" style={{ gap: 6 }}>
+                {academias.map((a) => (
+                  <button key={a.id} type="button" className={`chip ${edit.academiaId === a.id ? 'on' : ''}`}
+                    style={{ minHeight: 38 }} onClick={() => setEdit({ ...edit, academiaId: a.id })}>
+                    <Building2 size={12} /> {a.nome}
+                  </button>
+                ))}
+                <button type="button" className="chip" style={{ minHeight: 38 }} onClick={outraAcademia}>
+                  <Plus size={12} /> Outra academia
+                </button>
+              </div>
+            </Field>
+            <Field label="Nome"><Input value={edit.nome} onChange={(e) => setEdit({ ...edit, nome: e.target.value })} placeholder="Nome ou apelido" /></Field>
+            <div className="grid g2" style={{ gap: 12 }}>
+              <Field label="Faixa">
+                <Select value={edit.faixa || ''} onChange={(e) => setEdit({ ...edit, faixa: e.target.value })}>
+                  <option value="">Não sei / não informada</option>
+                  {FAIXAS.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+                </Select>
+              </Field>
+              <Field label="Graus"><NumeroInput min="0" max="4" valor={edit.graus} onChange={(v) => setEdit({ ...edit, graus: v })} /></Field>
+            </div>
+            <PesoRelativo valor={edit.pesoRel} onChange={(pesoRel) => setEdit({ ...edit, pesoRel })} />
+            <AlturaRelativa valor={edit.alturaRel} onChange={(alturaRel) => setEdit({ ...edit, alturaRel })} />
+            <Field label="Estilo de jogo"><Input value={edit.estilo} onChange={(e) => setEdit({ ...edit, estilo: e.target.value })} placeholder="Ex.: passador pesado, guardeiro de laçada" /></Field>
+            <Field label="Notas" hint="O que funciona e o que não funciona contra ele."><Textarea value={edit.notas} onChange={(e) => setEdit({ ...edit, notas: e.target.value })} /></Field>
+          </>
+        )}
+      </Sheet>
+
+      <SheetAcademia
+        aberto={!!academiaPara}
+        titulo={academias.length ? 'Nova academia' : 'Primeiro, a academia'}
+        texto={academias.length ? null : 'Todo parceiro treina em algum lugar. Cadastre a academia agora e, em seguida, o parceiro.'}
+        onClose={() => {
+          /* desistiu da academia: volta pro parceiro que estava pela metade */
+          const pend = academiaPara;
+          setAcademiaPara(null);
+          if (pend && academias.length) setEdit(pend); else onClose();
+        }}
+        onSalva={(id) => { const pend = academiaPara; setAcademiaPara(null); setEdit({ ...(pend || vazioP()), academiaId: id }); }}
+      />
+    </>
+  );
+}
+
+function AbaParceiros() {
+  const { partners, rolls, sessions, acesso } = useApp();
   const [raio, setRaio] = useState(null);
   const toast = useToast();
   const academias = useLiveQuery(() => db.academies.filter((a) => !a.arquivada).toArray(), [], []) || [];
   const planos = useLiveQuery(() => db.attackPlans.toArray(), [], []) || [];
-  const umToque = useUmToque();
   const [edit, setEdit] = useState(null);
-  /* criando a academia no meio do cadastro: guarda o parceiro pela metade */
-  const [academiaPara, setAcademiaPara] = useState(null);
   const [excluir, setExcluir] = useState(null);
   const [busca, setBusca] = useState('');
 
@@ -115,35 +221,11 @@ export function AbaParceiros() {
     [partners, rolls, busca]
   );
 
-  /* todo parceiro treina em alguma academia: sem nenhuma cadastrada, o
-     botão de parceiro começa por ela. Com academia, já vem a de sempre. */
-  async function novo() {
-    /* direto do banco: a lista da tela começa vazia */
-    const academias = await db.academies.filter((a) => !a.arquivada).toArray();
-    const padrao = academias.find((a) => a.id === settings?.academiaPadraoId) || (academias.length === 1 ? academias[0] : null);
-    if (!academias.length) setAcademiaPara(vazioP());
-    else setEdit(vazioP(padrao?.id || null));
-  }
-  function outraAcademia() {
-    setAcademiaPara(edit);
-    setEdit(null);
-  }
-
-  async function salvar() {
-    if (!edit.nome.trim()) return toast('Coloca um nome', 'err');
-    if (!edit.academiaId) return toast('Escolhe a academia dele', 'err');
-    if (!umToque()) return;
-    if (edit.id) await db.partners.put(edit);
-    else await db.partners.add({ ...edit, arquivada: 0, criadoEm: Date.now() });
-    setEdit(null);
-    toast('Parceiro salvo');
-  }
-
   return (
     <>
       <div className="row wrap" style={{ gap: 8, marginBottom: 14 }}>
         <Busca value={busca} onChange={setBusca} placeholder="Buscar parceiro…" />
-        <Btn variant="primary" icon={Plus} onClick={novo}>Novo parceiro</Btn>
+        <Btn variant="primary" icon={Plus} onClick={() => setEdit({})}>Novo parceiro</Btn>
       </div>
 
       {lista.length === 0 ? (
@@ -154,7 +236,7 @@ export function AbaParceiros() {
             texto={academias.length
               ? 'Cadastre quem você mais rola. Com isso o app mostra contra qual faixa e qual jogo você trava, e o cálculo de domínio passa a pesar a faixa de quem estava do outro lado.'
               : 'Primeiro a academia, depois quem treina nela. Com os parceiros o app mostra contra qual faixa e qual jogo você trava.'}
-            acao={<Btn variant="primary" icon={Plus} onClick={novo} className="brilha">{academias.length ? 'Cadastrar' : 'Começar pela academia'}</Btn>}
+            acao={<Btn variant="primary" icon={Plus} onClick={() => setEdit({})} className="brilha">{academias.length ? 'Cadastrar' : 'Começar pela academia'}</Btn>}
           />
         </Card>
       ) : (
@@ -218,58 +300,9 @@ export function AbaParceiros() {
         />
       )}
 
-      <Sheet
-        aberto={!!edit} onClose={() => setEdit(null)}
-        titulo={edit?.id ? 'Editar parceiro' : 'Novo parceiro'}
-        footer={<><Btn variant="ghost" onClick={() => setEdit(null)}>Cancelar</Btn><Btn variant="primary" icon={Check} onClick={salvar}>Salvar</Btn></>}
-      >
-        {edit && (
-          <>
-            <Field label="Onde vocês treinam">
-              <div className="row wrap" style={{ gap: 6 }}>
-                {academias.map((a) => (
-                  <button key={a.id} type="button" className={`chip ${edit.academiaId === a.id ? 'on' : ''}`}
-                    style={{ minHeight: 38 }} onClick={() => setEdit({ ...edit, academiaId: a.id })}>
-                    <Building2 size={12} /> {a.nome}
-                  </button>
-                ))}
-                <button type="button" className="chip" style={{ minHeight: 38 }} onClick={outraAcademia}>
-                  <Plus size={12} /> Outra academia
-                </button>
-              </div>
-            </Field>
-            <Field label="Nome"><Input value={edit.nome} onChange={(e) => setEdit({ ...edit, nome: e.target.value })} placeholder="Nome ou apelido" /></Field>
-            <div className="grid g2" style={{ gap: 12 }}>
-              <Field label="Faixa">
-                <Select value={edit.faixa || ''} onChange={(e) => setEdit({ ...edit, faixa: e.target.value })}>
-                  <option value="">Não sei / não informada</option>
-                  {FAIXAS.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
-                </Select>
-              </Field>
-              <Field label="Graus"><NumeroInput min="0" max="4" valor={edit.graus} onChange={(v) => setEdit({ ...edit, graus: v })} /></Field>
-            </div>
-            <PesoRelativo valor={edit.pesoRel} onChange={(pesoRel) => setEdit({ ...edit, pesoRel })} />
-            <AlturaRelativa valor={edit.alturaRel} onChange={(alturaRel) => setEdit({ ...edit, alturaRel })} />
-            <Field label="Estilo de jogo"><Input value={edit.estilo} onChange={(e) => setEdit({ ...edit, estilo: e.target.value })} placeholder="Ex.: passador pesado, guardeiro de laçada" /></Field>
-            <Field label="Notas" hint="O que funciona e o que não funciona contra ele."><Textarea value={edit.notas} onChange={(e) => setEdit({ ...edit, notas: e.target.value })} /></Field>
-          </>
-        )}
-      </Sheet>
+      <SheetParceiro parceiro={edit} onClose={() => setEdit(null)} onSalva={() => setEdit(null)} />
 
       <RaioXParceiro parceiro={raio} rolls={rolls} acesso={acesso} onClose={() => setRaio(null)} />
-
-      <SheetAcademia
-        aberto={!!academiaPara}
-        titulo={academias.length ? 'Nova academia' : 'Primeiro, a academia'}
-        texto={academias.length ? null : 'Todo parceiro treina em algum lugar. Cadastre a academia agora e, em seguida, o parceiro.'}
-        onClose={() => {
-          /* desistiu da academia: volta pro parceiro que estava pela metade */
-          const pend = academiaPara;
-          setAcademiaPara(null);
-          if (pend && academias.length) setEdit(pend);
-        }}
-        onSalva={(id) => { const pend = academiaPara; setAcademiaPara(null); setEdit({ ...(pend || vazioP()), academiaId: id }); }}
-      />
 
       <Confirmar
         aberto={!!excluir} onClose={() => setExcluir(null)}

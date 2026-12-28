@@ -194,7 +194,7 @@ try {
     await page.waitForTimeout(500);
     await page.getByRole('button', { name: 'Editar', exact: true }).first().click();
     await page.waitForTimeout(600);
-    const resumoVelho = (await page.locator('.linha-resumo').first().textContent()) || '';
+    const resumoVelho = (await page.locator('.plano-passos').first().locator('.plano-passo.on, .chip.on').allTextContents()).join(' ');
     ok('5 o antigo aparece pelo que ele dizia', resumoVelho.includes(KIM) && /defendeu/.test(resumoVelho), true);
     await toque(page.locator('.plano-rola').getByRole('button', { name: 'Continuar a luta' }));
     ok('5 abre a linha com a kimura defendida e a defesa', [await rotulos(), await fluxo().locator('.fluxo-seta-res').allTextContents()], [[`Finalizar com ${KIM}`, 'Norte-sul', KIM], ['Ele defendeu · escondeu o braço']]);

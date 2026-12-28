@@ -17,6 +17,7 @@
     "teste:aprendizado": "node scripts/teste-aprendizado.mjs",
     "teste:erros": "node scripts/teste-erros.mjs",
     "teste:painel-visual": "node scripts/teste-painel-visual.mjs",
+    "teste:rola-visual": "node scripts/teste-rola-visual.mjs",
     "teste:registro-visual": "node scripts/teste-registro-visual.mjs",
     "teste:abertura-visual": "node scripts/teste-abertura-visual.mjs",
     "teste:toque-duplo-visual": "node scripts/teste-toque-duplo-visual.mjs",

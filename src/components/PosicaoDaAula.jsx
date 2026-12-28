@@ -36,7 +36,7 @@ export default function PosicaoDaAula({ valor = [], foco = [], sessions, positio
   const porSlug = useMemo(() => Object.fromEntries(temas.map((p) => [p.slug, p])), [temas]);
   const atalhos = useMemo(() => {
     const l = [...posicoesRecentes(sessions), ...POSICOES_COMUNS].filter((s) => porSlug[s] && !valor.includes(s));
-    return [...new Set(l)].slice(0, 6);
+    return [...new Set(l)].slice(0, 4);
   }, [sessions, porSlug, valor]);
   const escolhidas = new Set(foco.map((f) => f.nome));
 
@@ -82,7 +82,7 @@ export default function PosicaoDaAula({ valor = [], foco = [], sessions, positio
         );
       })}
 
-      <div className="chips-scroll">
+      <div className="row wrap" style={{ gap: 7 }}>
         {atalhos.map((slug) => (
           <button key={slug} type="button" className="chip" onClick={() => por(slug)}>{porSlug[slug].nome}</button>
         ))}
