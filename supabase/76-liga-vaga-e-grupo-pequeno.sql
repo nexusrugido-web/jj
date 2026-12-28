@@ -6,11 +6,9 @@
 --   1. fechar_semana: a vaga de subir vai pro primeiro que PODE
 --      subir. Antes o 1o no Mundial, lesionado ou sem o minimo
 --      gastava a vaga e ninguem subia. Quem subiu nao desce.
---   2. juntar_grupos_pequenos: de sexta a domingo, de hora em hora,
---      grupo de 1 ou 2 entra no grupo da divisao mais proxima. Assim
---      ele vale, e da tempo de ver com quem se esta correndo. Quem
---      chega sozinho depois da ultima rodada de domingo nao sobe
---      nem desce, como sempre.
+--   2. juntar_grupos_pequenos: todo dia, a cada 5 minutos, grupo de
+--      1 ou 2 entra no grupo com lugar da divisao mais proxima. De
+--      sexta em diante entra mesmo sem lugar: e melhor do que nao valer.
 --   3. zona_da_liga (aviso de domingo): olha a divisao da pessoa.
 --
 -- Pra desfazer: select cron.unschedule('juntar-grupos'); e rode
@@ -149,11 +147,12 @@ begin
     order by count(*), l.id desc limit 1;
     exit when not found;
 
-    /* com lugar, se der; senao passa do teto, que e melhor do que nao valer */
+    /* com lugar; de sexta em diante passa do teto, que e melhor do que nao valer */
     select l.id into v_para
     from public.liga l join public.liga_membro m on m.liga_id = l.id
     where l.semana = p_semana and l.sala_id is null and l.id <> v_de.id
     group by l.id
+    having count(*) + v_de.n <= v_teto or extract(isodow from public.hoje_br()) >= 5
     order by (count(*) + v_de.n <= v_teto) desc,
              abs(array_position(public.divisoes(), l.divisao) - array_position(public.divisoes(), v_de.divisao)),
              count(*), l.id
@@ -202,10 +201,8 @@ begin
 end $$;
 revoke all on function public.zona_da_liga(uuid) from public, anon, authenticated;
 
-/* domingo 23h10 em Brasilia ja e segunda 2h10 no relogio do servidor */
 do $$ begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
-    perform cron.schedule('juntar-grupos', '10 * * * 0,1,5,6',
-      'select public.juntar_grupos_pequenos(public.semana_atual()) where extract(isodow from public.hoje_br()) >= 5');
+    perform cron.schedule('juntar-grupos', '*/5 * * * *', 'select public.juntar_grupos_pequenos(public.semana_atual())');
   end if;
 end $$;

@@ -19,6 +19,7 @@
     "teste:painel-visual": "node scripts/teste-painel-visual.mjs",
     "teste:registro-visual": "node scripts/teste-registro-visual.mjs",
     "teste:abertura-visual": "node scripts/teste-abertura-visual.mjs",
+    "teste:toque-duplo-visual": "node scripts/teste-toque-duplo-visual.mjs",
     "teste:compra-visual": "node scripts/teste-compra-visual.mjs",
     "teste:rede": "node scripts/teste-rede.mjs",
     "teste:conta": "node scripts/teste-conta.mjs",

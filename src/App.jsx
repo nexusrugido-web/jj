@@ -487,12 +487,12 @@ export default function App() {
   const positions = useLiveQuery(() => db.positions.filter((p) => !p.arquivada).sortBy('ordem'), [], []);
   const categories = useLiveQuery(() => db.categories.filter((c) => !c.arquivada).sortBy('ordem'), [], []);
   const techniques = useLiveQuery(() => db.techniques.filter((t) => !t.arquivada).toArray(), [], []);
-  const partners = useLiveQuery(() => db.partners.filter((p) => !p.arquivada).toArray(), [], []);
   const ofaSemanal = useOfensivaSemanal();
   /* sem valor inicial: undefined é "ainda lendo", não "nenhum treino" */
+  const partners = useLiveQuery(() => db.partners.filter((p) => !p.arquivada).toArray(), []);
+  const goals = useLiveQuery(() => db.goals.toArray(), []);
   const sessions = useLiveQuery(() => db.sessions.orderBy('data').reverse().toArray(), []);
   const rolls = useLiveQuery(() => db.rolls.toArray(), []);
-  const goals = useLiveQuery(() => db.goals.toArray(), [], []);
   /* as graduações entram no grau das técnicas: o que foi conquistado
      com a régua da faixa anterior não volta (lib/graus, grauGuardado) */
   const gradings = useLiveQuery(() => db.gradings.toArray(), [], []);
@@ -641,7 +641,7 @@ export default function App() {
     );
   }
 
-  if (!sessions || !rolls) return carregando;
+  if (!sessions || !rolls || !partners || !goals) return carregando;
 
   const Pagina = PAGINAS[rota] || Painel;
   const ctx = {

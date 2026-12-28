@@ -8,7 +8,7 @@ import { useApp } from '../contexto';
 import { db } from '../db/db';
 import { FAIXAS } from '../db/seed';
 import {
-  Card, Btn, Field, Input, NumeroInput, Textarea, Select, Sheet, Chip, Empty, Confirmar, useToast,
+  Card, Btn, Field, Input, NumeroInput, Textarea, Select, Sheet, Chip, Empty, Confirmar, useToast, useUmToque,
   BeltTag, Busca, Bar, Seg,
 } from '../components/UI';
 import { statsParceiro } from '../lib/stats';
@@ -98,6 +98,7 @@ export function AbaParceiros() {
   const toast = useToast();
   const academias = useLiveQuery(() => db.academies.filter((a) => !a.arquivada).toArray(), [], []) || [];
   const planos = useLiveQuery(() => db.attackPlans.toArray(), [], []) || [];
+  const umToque = useUmToque();
   const [edit, setEdit] = useState(null);
   /* criando a academia no meio do cadastro: guarda o parceiro pela metade */
   const [academiaPara, setAcademiaPara] = useState(null);
@@ -131,6 +132,7 @@ export function AbaParceiros() {
   async function salvar() {
     if (!edit.nome.trim()) return toast('Coloca um nome', 'err');
     if (!edit.academiaId) return toast('Escolhe a academia dele', 'err');
+    if (!umToque()) return;
     if (edit.id) await db.partners.put(edit);
     else await db.partners.add({ ...edit, arquivada: 0, criadoEm: Date.now() });
     setEdit(null);

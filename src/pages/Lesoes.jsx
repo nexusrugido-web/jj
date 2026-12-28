@@ -7,7 +7,7 @@ import ParadoEstudando from '../components/ParadoEstudando';
 import ListaComHistorico from '../components/ListaComHistorico';
 import { REGIOES_CORPO } from '../db/seed';
 import {
-  Card, Btn, Field, Input, Textarea, Select, Modal, Chip, Empty, Confirmar, useToast, Stat, Seg, Bar, EscolherData,
+  Card, Btn, Field, Input, Textarea, Select, Modal, Chip, Empty, Confirmar, useToast, useUmToque, Stat, Seg, Bar, EscolherData,
 } from '../components/UI';
 import { hoje, relativo, diasEntre, contar } from '../lib/utils';
 import { IMPACTOS, impactoPorId, PRAZOS, guiaDeEstudo } from '../lib/lesao';
@@ -29,7 +29,9 @@ export default function Lesoes() {
   const { settings, irPara } = useApp();
   const vistasRaw = useLiveQuery(() => db.aulasVistas.toArray(), [], []) || [];
   const vistas = vistasRaw.map((v) => v.videoId);
-  const lesoes = useLiveQuery(() => db.injuries.orderBy('data').reverse().toArray(), [], []) || [];
+  const lesoesDoBanco = useLiveQuery(() => db.injuries.orderBy('data').reverse().toArray(), []);
+  const lesoes = lesoesDoBanco || [];
+  const umToque = useUmToque();
   const [edit, setEdit] = useState(null);
   const [recemSalva, setRecemSalva] = useState(null);
   const [excluir, setExcluir] = useState(null);
@@ -41,6 +43,7 @@ export default function Lesoes() {
   const porRegiao = useMemo(() => contar(lesoes.map((l) => l.regiao)).slice(0, 6), [lesoes]);
 
   async function salvar() {
+    if (!umToque()) return;
     const l = { ...edit };
     if (l.status === 'curada' && !l.dataCura) l.dataCura = hoje();
     const nova = !l.id;
@@ -103,7 +106,7 @@ export default function Lesoes() {
       <Seg value={aba} onChange={setAba} options={[{ id: 'abertas', nome: 'Abertas' }, { id: 'curadas', nome: 'Curadas' }, { id: 'recuperacao', nome: 'Recuperação' }]} />
       <div style={{ height: 14 }} />
 
-      {aba === 'recuperacao' ? <Recuperacao /> : lista.length === 0 ? (
+      {aba === 'recuperacao' ? <Recuperacao /> : !lesoesDoBanco ? <p className="tiny muted">Carregando…</p> : lista.length === 0 ? (
         <Card>
           <Empty
             icon={HeartPulse}

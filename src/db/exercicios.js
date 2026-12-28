@@ -1,3 +1,5 @@
+import { hoje } from '../lib/utils';
+
 /* ============================================================
    EXERCÍCIOS
 
@@ -275,7 +277,7 @@ const ERRO_COMUM = {
 };
 
 /* exercício que entrou há menos de 30 dias ganha a etiqueta de novo */
-export const ehNovo = (e, hojeIso = new Date().toISOString().slice(0, 10)) =>
+export const ehNovo = (e, hojeIso = hoje()) =>
   !!e.novo && (Date.parse(hojeIso) - Date.parse(e.novo)) / 86400000 <= 30;
 
 export function planoDoExercicio(e) {

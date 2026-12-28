@@ -663,7 +663,7 @@ export default function Liga({ compacto = false }) {
           <p className="micro muted" style={{ lineHeight: 1.6 }}>
             <b style={{ color: 'var(--chalk)' }}>Grupo de 2 ainda não vale subida.</b> A corrida conta os pontos, mas
             ninguém sobe nem desce de divisão com menos de {MINIMO_DO_GRUPO} pessoas. Quando a {MINIMO_DO_GRUPO}ª entrar, passa a valer.
-            A partir de sexta, o grupo pequeno se junta com outro, se tiver.
+            O grupo pequeno se junta sozinho com outro, se tiver.
           </p>
         </div>
       )}
@@ -705,7 +705,7 @@ export default function Liga({ compacto = false }) {
       {!compacto && (
         <p className="micro muted" style={{ marginTop: 12, lineHeight: 1.65 }}>
           {!comecou
-            ? 'Grupo de uma pessoa só não corre: ninguém sobe nem desce enquanto você estiver sozinho. A partir de sexta, você entra em outro grupo, se tiver.'
+            ? 'Grupo de uma pessoa só não corre: ninguém sobe nem desce enquanto você estiver sozinho. O app te coloca em outro grupo sozinho, se tiver.'
             : !valendo
             ? 'A semana fecha segunda ao meio-dia, e o treino de domingo registrado até lá ainda conta.'
             : <>

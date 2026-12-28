@@ -62,7 +62,8 @@ export default function Conquistas() {
   const { sessions, rolls, partners, techniques, settings, salvarSettings, irPara } = useApp();
   const toast = useToast();
   const umToque = useUmToque();
-  const marcos = useLiveQuery(() => db.milestones.orderBy('data').reverse().toArray(), [], []) || [];
+  const marcosDoBanco = useLiveQuery(() => db.milestones.orderBy('data').reverse().toArray(), []);
+  const marcos = marcosDoBanco || [];
   const graduacoes = useLiveQuery(() => db.gradings.orderBy('data').reverse().toArray(), [], []) || [];
   const [registrar, setRegistrar] = useState(null);
   const [faixaNova, setFaixaNova] = useState(null);
@@ -279,7 +280,7 @@ export default function Conquistas() {
         <span className="micro muted">sem pontinho. só coisa que aconteceu de verdade.</span>
       </div>
 
-      {marcos.length === 0 ? (
+      {!marcosDoBanco ? <p className="tiny muted">Carregando…</p> : marcos.length === 0 ? (
         <Card><Empty icon={Trophy} titulo="Nenhum marco ainda" texto="Registre treinos e rolas. Os marcos aparecem sozinhos quando você bate horas de tatame, domina técnicas e mantém consistência." /></Card>
       ) : (
         /* as conquistas em linha do tempo: o mais recente em cima */

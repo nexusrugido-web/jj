@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../contexto';
 import { db } from '../db/db';
-import { Card, Btn, Sheet, Field, Input, NumeroInput, Stepper, Busca, useToast } from '../components/UI';
+import { Card, Btn, Sheet, Field, Input, NumeroInput, Stepper, Busca, useToast, useUmToque } from '../components/UI';
 import Guia from '../components/Guia';
 import { Vitrine } from '../components/Plano';
 import { podeVer, pedirOferta } from '../lib/plano';
@@ -338,11 +338,13 @@ function ListaDeComida({ itens, onMudar, alimentos }) {
    carboidrato nessa porção. "1 ovo, 6 g" e o app faz o resto. */
 function FormAlimento({ alimento, onPronto }) {
   const toast = useToast();
+  const umToque = useUmToque();
   const [f, setF] = useState(alimento);
   const novo = !f.id;
   const pronto = f.nome.trim() && f.p !== '' && Number(f.p) >= 0;
 
   async function salvar() {
+    if (!umToque()) return;
     const dados = { nome: f.nome.trim(), porcao: String(f.porcao || '').trim(), p: Number(f.p) || 0, c: Number(f.c) || 0, grupo: 'meu', arquivada: 0 };
     if (novo) await db.foods.add(dados); else await db.foods.update(f.id, dados);
     toast(novo ? 'Alimento criado' : 'Alimento salvo');
@@ -380,6 +382,7 @@ function FormAlimento({ alimento, onPronto }) {
    ============================================================ */
 function EditorDeRotina({ rotina, onClose, alimentos }) {
   const toast = useToast();
+  const umToque = useUmToque();
   const [r, setR] = useState(null);
   useEffect(() => { setR(rotina ? { ...rotina, itens: { ...(rotina.itens || {}) } } : null); }, [rotina]);
   if (!r) return null;
@@ -388,6 +391,7 @@ function EditorDeRotina({ rotina, onClose, alimentos }) {
   const temItem = Object.keys(r.itens).length > 0;
 
   async function salvar() {
+    if (!umToque()) return;
     const dados = { nome: r.nome.trim(), itens: r.itens, ativo: 1, arquivada: 0 };
     if (nova) await db.dietPlans.add(dados); else await db.dietPlans.update(r.id, dados);
     toast(nova ? 'Rotina criada' : 'Rotina salva');

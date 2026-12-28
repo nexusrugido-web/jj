@@ -28,6 +28,7 @@ await pg.exec(`
   create table ajuste(id text, valor int); insert into ajuste values ('liga_tamanho', 4), ('liga_corte', 1);
   create function ajuste_de(p text, d int) returns int language sql stable as $$ select coalesce((select valor from ajuste where id = p), d) $$;
   create function semana_atual() returns date language sql as $$ select '2026-12-28'::date $$;
+  create function hoje_br() returns date language sql stable as $$ select coalesce(nullif(current_setting('teste.hoje', true), ''), '2026-12-22')::date $$;
   create function sala_da_semana(p_user uuid, p_semana date) returns bigint language sql stable as $$ select nullif(current_setting('teste.sala', true), '')::bigint $$;
 `);
 await pg.exec(liga.slice(liga.indexOf('create or replace function public.divisoes()'), liga.indexOf('$$;', liga.indexOf('function public.divisao_abaixo')) + 3));
@@ -154,6 +155,14 @@ for (let n = 1; n <= 24; n++) { await pessoa(n, n % 2 ? 'branca' : 'marrom'); aw
 for (const n of [1, 3, 5, 2]) await entra(n);
 await pg.exec("insert into liga_fechamento values ('2026-12-21', 0, 0)");
 ok('semana fechada não muda', await juntar() === 0 && (await grupos()).length === 2);
+
+/* 6 é o teto do grupo no teste (4 do painel + 2) */
+await limpar();
+for (let n = 1; n <= 24; n++) { await pessoa(n, n % 2 ? 'branca' : 'marrom'); await entra(n, '2026-12-14'); }
+for (const n of [1, 3, 5, 7, 9, 11, 2]) await entra(n);
+ok('na terça, com o outro grupo lotado: espera', await juntar() === 0 && (await grupos()).length === 2, await grupos());
+await pg.exec("select set_config('teste.hoje', '2026-12-25', false)");
+ok('na sexta entra mesmo assim, pra valer', await juntar() === 1 && (await grupos())[0].n === 7, await grupos());
 
 console.log(falhas ? `\n${falhas} falha(s)` : '\ntudo certo');
 process.exit(falhas ? 1 : 0);

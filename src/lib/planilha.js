@@ -1,3 +1,5 @@
+import { hoje } from './utils';
+
 /* ============================================================
    BAIXAR COMO PLANILHA
 
@@ -22,7 +24,7 @@ export function baixarPlanilha(nome, colunas, linhas) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${nome}-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `${nome}-${hoje()}.csv`;
   document.body.appendChild(a);
   a.click();
   a.remove();
